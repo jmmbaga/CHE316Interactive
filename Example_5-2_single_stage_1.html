@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Example 5.2 Single Stage</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400;1,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* layout: the diagram is the working surface on the left; a narrow instrument panel on the right carries the
+   steps, the inputs and the worksheet. On a phone the panel drops under the diagram. */
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --grid:#dde3ea;
+  --navy:#1c3f6e; --gold:#a87c00; --tie:#18803a; --bal:#1d5fc4; --op:#c4302b; --dome:#e9f0fa; --chip:#e8edf3;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#253040;
+    --navy:#9cc2f3; --gold:#e6b93e; --tie:#5ccf80; --bal:#73adff; --op:#ff8176; --dome:#1a2534; --chip:#202b38;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#253040;
+  --navy:#9cc2f3; --gold:#e6b93e; --tie:#5ccf80; --bal:#73adff; --op:#ff8176; --dome:#1a2534; --chip:#202b38;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;
+  padding-block:18px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);width:100%}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:0;text-wrap:balance;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:70ch}
+.app{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(310px,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px;min-width:0}
+@media (min-width:901px){.stage{position:sticky;top:calc(10px + env(safe-area-inset-top,0px))}}
+#plot{width:100%;touch-action:none}
+#plot svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+.src{margin:4px 6px 2px;font-size:12.5px;color:var(--muted)}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.group{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px 14px;min-width:0}
+.group h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px}
+/* stepper */
+.steps{display:flex;flex-direction:column;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.chips button{font:inherit;font-size:13.5px;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 9px;cursor:pointer}
+.chips button .n{font-family:var(--mono);font-weight:500;margin-right:5px;color:var(--muted)}
+.chips button.done{background:transparent}
+.chips button.on{background:var(--navy);border-color:var(--navy);color:var(--panel)}
+.chips button.on .n{color:var(--panel)}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav button,.btn{font:inherit;font-weight:500;border:1px solid var(--navy);background:transparent;color:var(--navy);border-radius:4px;padding:6px 14px;cursor:pointer}
+.nav button.primary{background:var(--navy);color:var(--panel)}
+.nav button:disabled{opacity:.4;cursor:default}
+.nav .hint{font-size:12.5px;color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* explanation */
+#explain{border-left:4px solid var(--gold)}
+#explain h3{margin:0 0 6px;font-size:16px;font-weight:600}
+#explain p{margin:0 0 6px}
+#explain .eq{font-family:var(--mono);font-size:13.5px;margin:2px 0;overflow-x:auto;white-space:nowrap}
+#explain .note{font-size:13px;color:var(--muted);margin-top:8px}
+#explain .warn{color:var(--op);font-weight:500}
+.tie{color:var(--tie)} .bal{color:var(--bal)} .op{color:var(--op)}
+/* inputs */
+.field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin-bottom:10px}
+.field label{font-size:13.5px}
+.field output,.field .num{font-family:var(--mono);font-size:13.5px;font-variant-numeric:tabular-nums}
+.field input[type=range]{grid-column:1 / -1;width:100%;accent-color:var(--navy);margin:0}
+.field input[type=number]{width:6.2em;font:inherit;font-family:var(--mono);font-size:13.5px;padding:3px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.check{display:flex;gap:7px;align-items:center;font-size:13.5px}
+.check input{accent-color:var(--navy)}
+/* worksheet */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:4px 8px;text-align:right;font-family:var(--mono);font-size:13.5px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-family:var(--sans);font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.03em}
+th:first-child,td:first-child{text-align:left;font-family:var(--sans);font-weight:500}
+td.na{color:var(--muted)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin-top:10px;font-size:13.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.kv dd.big{font-size:17px;font-weight:500;color:var(--navy)}
+/* svg classes */
+.g-grid{stroke:var(--grid);stroke-width:1;fill:none}
+.g-axis{stroke:var(--ink);stroke-width:1.4;fill:none}
+.g-curve{stroke:var(--ink);stroke-width:2.2;fill:var(--dome);stroke-linejoin:round}
+.g-curve-nofill{stroke:var(--ink);stroke-width:2.2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.g-dome{fill:var(--dome);stroke:none}
+.g-tie0{stroke:var(--tie);stroke-width:1;opacity:.45;fill:none}
+.g-tie{stroke:var(--tie);stroke-width:2.6;fill:none;stroke-linecap:round}
+.g-bal{stroke:var(--bal);stroke-width:2;fill:none;stroke-linecap:round}
+.g-op{stroke:var(--op);stroke-width:1.8;fill:none;stroke-linecap:round}
+.g-op-d{stroke:var(--op);stroke-width:1.3;fill:none;stroke-dasharray:6 4}
+.g-guide{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 4;fill:none}
+.g-faint{opacity:.35}
+.p-ink{fill:var(--ink)} .p-bal{fill:var(--bal)} .p-tie{fill:var(--tie)} .p-op{fill:var(--op)}
+.t{fill:var(--ink);font-size:13px}
+.t-m{fill:var(--muted);font-size:12px}
+.t-lab{font-size:16px;font-weight:600;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.t-small{font-size:12px;paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+.t-ink{fill:var(--ink)} .t-bal{fill:var(--bal)} .t-tie{fill:var(--tie)} .t-op{fill:var(--op)} .t-muted{fill:var(--muted)}
+.handle{fill:transparent;cursor:grab}
+.one-phase{fill:var(--op);font-size:14px;font-weight:500}
+@media (prefers-reduced-motion:no-preference){.chips button,.nav button{transition:background-color .12s}}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">CHE 316 · Module 5 · Liquid–liquid extraction</div>
+    <h1>Example 5.2: one equilibrium stage</h1>
+    <p>Solvent S is mixed with a feed of solute A in carrier C. The mixture settles into an extract E and a raffinate R.</p>
+  </header>
+
+  <main class="app">
+    <section class="stage" aria-label="Ternary diagram">
+      <div id="plot"></div>
+      <p class="src">Solubility curve and tie lines traced from the diagram on slide 5-26. Drag F along side A–C, or M along the line F–S.</p>
+    </section>
+
+    <aside class="panel">
+      <div class="group steps">
+        <h2>Construction</h2>
+        <ol class="chips" id="chips"></ol>
+        <div class="nav">
+          <button type="button" id="back">Back</button>
+          <button type="button" id="next" class="primary">Next</button>
+          <button type="button" id="restart">Start at step 1</button>
+          <span class="hint">or use ← →</span>
+        </div>
+      </div>
+
+      <div class="group" id="explain" aria-live="polite"></div>
+
+      <div class="group">
+        <h2>Worksheet</h2>
+        <div class="tw"><table id="sheet"></table></div>
+        <dl class="kv" id="kv"></dl>
+      </div>
+
+      <div class="group">
+        <h2>Problem data</h2>
+        <div class="field">
+          <label for="inF">Feed, F (kg)</label>
+          <input type="number" id="inF" min="50" max="2000" step="10" value="400">
+        </div>
+        <div class="field">
+          <label for="inXF">Solute in the feed, x<sub>A</sub></label>
+          <output id="outXF" for="inXF">0.250</output>
+          <input type="range" id="inXF" min="0.05" max="0.50" step="0.005" value="0.25">
+        </div>
+        <div class="field">
+          <label for="inS">Solvent, S (kg)</label>
+          <input type="number" id="inSnum" min="0" max="20000" step="5" value="100" aria-label="Solvent in kg">
+          <input type="range" id="inS" min="0" max="1000" step="1" value="0">
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="showTies" checked> Show the drawn tie lines</label>
+          <button type="button" class="btn" id="reset">Reset to Example 5.2</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+"use strict";
+/* ---------- equilibrium data: traced from slide 5-26 (mass fractions xA, xC; xS = 1 - xA - xC) ---------- */
+const DATA = {"curve":[[0.0,0.0752],[0.0133,0.0753],[0.0316,0.0755],[0.0492,0.0768],[0.066,0.0779],[0.082,0.0786],[0.0978,0.0798],[0.1127,0.0809],[0.1277,0.0821],[0.1418,0.0832],[0.1574,0.0841],[0.1699,0.0853],[0.1831,0.0864],[0.1953,0.0875],[0.2083,0.0887],[0.2215,0.0899],[0.2356,0.091],[0.2488,0.092],[0.2612,0.0928],[0.2731,0.0945],[0.2872,0.0956],[0.3001,0.0966],[0.313,0.0979],[0.3255,0.0991],[0.3389,0.1007],[0.3528,0.1023],[0.3668,0.1038],[0.3804,0.1057],[0.393,0.108],[0.4062,0.1108],[0.4203,0.1146],[0.4314,0.1195],[0.4443,0.1249],[0.4556,0.1299],[0.4682,0.136],[0.4789,0.1437],[0.4879,0.1519],[0.4982,0.1618],[0.5062,0.1709],[0.5148,0.1814],[0.5218,0.1928],[0.5267,0.2045],[0.5285,0.221],[0.5282,0.2352],[0.5268,0.2539],[0.5249,0.2694],[0.5213,0.2887],[0.5182,0.3051],[0.5127,0.3227],[0.5046,0.3409],[0.4942,0.3603],[0.484,0.3796],[0.4723,0.3993],[0.4631,0.4143],[0.451,0.4345],[0.4412,0.4489],[0.4333,0.462],[0.418,0.488],[0.3974,0.5141],[0.3857,0.5294],[0.3733,0.5449],[0.3628,0.559],[0.3503,0.5742],[0.3377,0.5897],[0.3276,0.6027],[0.3169,0.6159],[0.3045,0.6311],[0.2955,0.6427],[0.273,0.6695],[0.2613,0.6832],[0.2497,0.6966],[0.238,0.7096],[0.2263,0.7226],[0.2143,0.7353],[0.2011,0.7504],[0.191,0.761],[0.1788,0.7748],[0.1662,0.7888],[0.1419,0.8156],[0.1294,0.8293],[0.1167,0.8434],[0.1032,0.8576],[0.0891,0.8714],[0.0747,0.8844],[0.0604,0.8959],[0.0449,0.9096],[0.0275,0.9252],[0.0129,0.938],[0.0,0.9494]],"ties":[[4.625,86.05],[9.659,84.429],[13.516,83.758],[21.113,82.825],[28.641,81.051],[34.592,77.374],[38.974,73.76],[45.421,67.51]],"uP":57.0,"tieEnds":[[0.073,0.084,0.025,0.924],[0.15,0.088,0.053,0.9],[0.2,0.092,0.063,0.891],[0.299,0.1,0.076,0.88],[0.399,0.114,0.102,0.857],[0.473,0.142,0.156,0.798],[0.512,0.183,0.203,0.746],[0.522,0.278,0.283,0.656]]};
+const CURVE = DATA.curve, NPT = CURVE.length, UP = DATA.uP;   // curve runs from the S-rich base, over the top, to the C-rich base
+
+/* monotone cubic interpolation (Fritsch-Carlson), same scheme as scipy's PchipInterpolator */
+function pchip(xs, ys) {
+  const n = xs.length, h = [], dl = [], d = new Array(n);
+  for (let i = 0; i < n - 1; i++) { h.push(xs[i + 1] - xs[i]); dl.push((ys[i + 1] - ys[i]) / h[i]); }
+  const edge = (h0, h1, d0, d1) => {
+    let v = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+    if (Math.sign(v) !== Math.sign(d0)) v = 0;
+    else if (Math.sign(d0) !== Math.sign(d1) && Math.abs(v) > 3 * Math.abs(d0)) v = 3 * d0;
+    return v;
+  };
+  for (let i = 1; i < n - 1; i++) {
+    if (dl[i - 1] * dl[i] <= 0) d[i] = 0;
+    else { const w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1]; d[i] = (w1 + w2) / (w1 / dl[i - 1] + w2 / dl[i]); }
+  }
+  d[0] = edge(h[0], h[1], dl[0], dl[1]); d[n - 1] = edge(h[n - 2], h[n - 3], dl[n - 2], dl[n - 3]);
+  return x => {
+    let i = 0; while (i < n - 2 && x > xs[i + 1]) i++;
+    const t = (x - xs[i]) / h[i], t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h[i] * d[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h[i] * d[i + 1];
+  };
+}
+/* tie-line map: position of the extract end on the curve -> position of the raffinate end */
+const TIE_MAP = pchip([0, ...DATA.ties.map(t => t[0]), UP], [NPT - 1, ...DATA.ties.map(t => t[1]), UP]);
+
+function curveAt(u) {                       // point on the solubility curve, u = fractional index
+  u = Math.min(Math.max(u, 0), NPT - 1);
+  const k = Math.min(Math.floor(u), NPT - 2), f = u - k;
+  return [CURVE[k][0] + f * (CURVE[k + 1][0] - CURVE[k][0]), CURVE[k][1] + f * (CURVE[k + 1][1] - CURVE[k][1])];
+}
+const cart = p => [p[1] + 0.5 * p[0], 0.8660254 * p[0]];          // (xA, xC) -> equilateral x, y
+const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+
+function insideDome(p) {                    // ray casting against the closed curve (the base closes it)
+  const q = cart(p); let inside = false;
+  for (let i = 0, j = NPT - 1; i < NPT; j = i++) {
+    const a = cart(CURVE[i]), b = cart(CURVE[j]);
+    if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+function tieThrough(M) {                    // bisection on the extract-end position
+  const mc = cart(M);
+  const f = u => { const e = cart(curveAt(u)), r = cart(curveAt(TIE_MAP(u))); return cross(sub(r, e), sub(mc, e)); };
+  let lo = 0, hi = UP - 1e-3, flo = f(lo), fhi = f(hi);
+  if (flo * fhi > 0) { lo = hi; }             // sliver beside the plait point
+  else for (let i = 0; i < 60; i++) { const mid = 0.5 * (lo + hi), fm = f(mid); if (flo * fm <= 0) { hi = mid; } else { lo = mid; flo = fm; } }
+  const u = 0.5 * (lo + hi);
+  return { u, E: curveAt(u), R: curveAt(TIE_MAP(u)) };
+}
+
+function solve(F, xF, S) {
+  const Mflow = F + S, M = [xF * F / Mflow, (1 - xF) * F / Mflow];
+  const out = { F, xF, S, Mflow, M, Fp: [xF, 1 - xF], Sp: [0, 0], twoPhase: S > 0 && insideDome(M) };
+  if (out.twoPhase) {
+    const t = tieThrough(M); out.E = t.E; out.R = t.R; out.u = t.u;
+    out.ratio = (M[0] - t.R[0]) / (t.E[0] - M[0]);
+    out.Eflow = Mflow * (M[0] - t.R[0]) / (t.E[0] - t.R[0]); out.Rflow = Mflow - out.Eflow;
+    out.recovery = out.Eflow * t.E[0] / (F * xF);
+    out.solventFree = t.E[0] / (t.E[0] + t.E[1]);
+    let below = 0; DATA.ties.forEach(tt => { if (tt[0] < t.u) below++; }); out.between = below;
+  }
+  return out;
+}
+if (typeof module !== "undefined") { module.exports = { solve, pchip, tieThrough, insideDome }; }
+
+/* ------------------------------------------- interface ------------------------------------------- */
+if (typeof document !== "undefined") (function () {
+  const DEF = { F: 400, xF: 0.25, S: 100 };
+  const state = { ...DEF, step: 5, showTies: true };
+  const STEPS = ["Plot F and S", "Mixing point M", "Tie line through M", "Read E and R", "Flows"];
+  const $ = id => document.getElementById(id);
+  const f3 = v => v.toFixed(3), f0 = v => v.toFixed(0), f1 = v => v.toFixed(1);
+  const SMAX = () => state.F * 12;
+  const sFromSlider = v => SMAX() * Math.pow(v / 1000, 2.6);
+  const sliderFromS = s => 1000 * Math.pow(Math.min(Math.max(s / SMAX(), 0), 1), 1 / 2.6);
+  let geo = null, res = null, drag = null;
+
+  /* chips */
+  $("chips").innerHTML = STEPS.map((s, i) => `<li><button type="button" data-step="${i + 1}"><span class="n">${i + 1}</span>${s}</button></li>`).join("");
+  $("chips").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.step = +b.dataset.step; render(); } });
+  $("back").addEventListener("click", () => { if (state.step > 1) { state.step--; render(); } });
+  $("next").addEventListener("click", () => { if (state.step < 5) { state.step++; render(); } });
+  $("restart").addEventListener("click", () => { state.step = 1; render(); });
+  document.addEventListener("keydown", e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.key === "ArrowRight" && state.step < 5) { state.step++; render(); }
+    if (e.key === "ArrowLeft" && state.step > 1) { state.step--; render(); }
+  });
+  /* inputs */
+  $("inF").addEventListener("input", e => { const v = +e.target.value; if (v >= 50 && v <= 2000) { state.F = v; render(); } });
+  $("inXF").addEventListener("input", e => { state.xF = +e.target.value; render(); });
+  $("inS").addEventListener("input", e => { state.S = Math.round(sFromSlider(+e.target.value)); render("slider"); });
+  $("inSnum").addEventListener("input", e => { const v = +e.target.value; if (v >= 0 && v <= 20000) { state.S = v; render("num"); } });
+  $("showTies").addEventListener("change", e => { state.showTies = e.target.checked; render(); });
+  $("reset").addEventListener("click", () => { Object.assign(state, DEF); $("inF").value = DEF.F; render(); });
+
+  function geometry(W) {
+    const m0 = Math.max(46, Math.min(70, W * 0.085)), top = 30;
+    const Hmax = window.innerWidth > 900 ? Math.max(380, window.innerHeight - 175) : Infinity;
+    const L = Math.min(W - 2 * m0, (Hmax - top - 62) / 0.8660254), h = L * 0.8660254, H = top + h + 62, mx = (W - L) / 2;
+    const S = [mx, top + h];
+    return { W, H, L, h, mx, top, xy: p => [S[0] + p[1] * L + p[0] * L / 2, S[1] - p[0] * h] };
+  }
+  const P = (g, p) => g.xy(p).map(v => v.toFixed(1)).join(",");
+  function label(g, p, txt, cls, dx, dy, anchor) {
+    const [x, y] = g.xy(p);
+    return `<text x="${(x + dx).toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor || "start"}" class="t-lab ${cls}" font-style="italic">${txt}</text>`;
+  }
+  function dot(g, p, cls, r) { const [x, y] = g.xy(p); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r || 5.5}" class="${cls}"/>`; }
+
+  function draw() {
+    const box = $("plot"), W = Math.max(300, Math.round(box.clientWidth)), g = geo = geometry(W), r = res, st = state.step;
+    const small = W < 520;
+    let s = `<svg viewBox="0 0 ${g.W} ${g.H.toFixed(0)}" width="${g.W}" height="${g.H.toFixed(0)}" role="img" aria-label="Ternary diagram for the single-stage extraction">`;
+    /* two-phase region */
+    s += `<polygon class="g-dome" points="${CURVE.map(p => P(g, p)).join(" ")}"/>`;
+    /* grid every 0.2 and ticks */
+    for (let k = 1; k < 5; k++) {
+      const v = k / 5;
+      s += `<path class="g-grid" d="M${P(g, [v, 0])} L${P(g, [v, 1 - v])} M${P(g, [0, v])} L${P(g, [1 - v, v])} M${P(g, [0, 1 - v])} L${P(g, [1 - v, 0])}"/>`;
+    }
+    s += `<polygon class="g-axis" points="${P(g, [0, 0])} ${P(g, [0, 1])} ${P(g, [1, 0])}"/>`;
+    for (let k = 0; k <= 5; k++) {
+      const v = k / 5, pc = g.xy([0, v]), pa = g.xy([v, 1 - v]), ps = g.xy([1 - v, 0]), pct = (v * 100).toFixed(0);
+      s += `<text class="t-m" text-anchor="middle" x="${pc[0].toFixed(1)}" y="${(pc[1] + 18).toFixed(1)}">${pct}</text>`;
+      s += `<text class="t-m" text-anchor="start" x="${(pa[0] + 9).toFixed(1)}" y="${(pa[1] + 4).toFixed(1)}">${pct}</text>`;
+      s += `<text class="t-m" text-anchor="end" x="${(ps[0] - 9).toFixed(1)}" y="${(ps[1] + 4).toFixed(1)}">${pct}</text>`;
+    }
+    /* axis titles and corner names */
+    const mid = g.xy([0, 0.5]), ra = g.xy([0.5, 0.5]), ls = g.xy([0.5, 0]);
+    s += `<text class="t" text-anchor="middle" x="${mid[0].toFixed(1)}" y="${(mid[1] + 40).toFixed(1)}">mass % C (carrier)</text>`;
+    if (!small) {
+      s += `<text class="t" text-anchor="middle" transform="translate(${(ra[0] + 46).toFixed(1)},${(ra[1] - 6).toFixed(1)}) rotate(60)">mass % A (solute)</text>`;
+      s += `<text class="t" text-anchor="middle" transform="translate(${(ls[0] - 46).toFixed(1)},${(ls[1] - 6).toFixed(1)}) rotate(-60)">mass % S (solvent)</text>`;
+    }
+    const cA = g.xy([1, 0]), cS = g.xy([0, 0]), cC = g.xy([0, 1]);
+    s += `<text class="t-lab t-ink" text-anchor="middle" x="${cA[0].toFixed(1)}" y="${(cA[1] - 10).toFixed(1)}">A</text>`;
+    s += `<text class="t-lab t-ink" text-anchor="end" x="${(cS[0] - 8).toFixed(1)}" y="${(cS[1] + 38).toFixed(1)}">S</text>`;
+    s += `<text class="t-lab t-ink" text-anchor="start" x="${(cC[0] + 8).toFixed(1)}" y="${(cC[1] + 38).toFixed(1)}">C</text>`;
+    /* drawn tie lines and the curve */
+    if (state.showTies) DATA.tieEnds.forEach(t => { s += `<path class="g-tie0" d="M${P(g, [t[0], t[1]])} L${P(g, [t[2], t[3]])}"/>`; });
+    s += `<polyline class="g-curve-nofill" points="${CURVE.map(p => P(g, p)).join(" ")}"/>`;
+    s += dot(g, curveAt(UP), "p-ink", 3.5);
+    if (!small) { const pp = g.xy(curveAt(UP)); s += `<text class="t-small t-muted" x="${(pp[0] + 9).toFixed(1)}" y="${(pp[1] - 7).toFixed(1)}">plait point</text>`; }
+    /* construction */
+    if (st >= 2) s += `<path class="g-bal" d="M${P(g, r.Fp)} L${P(g, r.Sp)}"/>`;
+    if (st >= 3 && r.twoPhase) s += `<path class="g-tie" d="M${P(g, r.E)} L${P(g, r.R)}"/>`;
+    if (st >= 4 && r.twoPhase) {
+      [r.E, r.R].forEach(p => { s += `<path class="g-guide" d="M${P(g, p)} L${P(g, [p[0], 1 - p[0]])}"/>`; });
+    }
+    s += dot(g, r.Fp, "p-ink") + label(g, r.Fp, "F", "t-ink", 12, -8);
+    s += dot(g, r.Sp, "p-ink");
+    if (st >= 2) s += dot(g, r.M, "p-bal", 6.5) + label(g, r.M, "M", "t-bal", 2, 24, "middle");
+    if (st >= 4 && r.twoPhase) {
+      s += dot(g, r.E, "p-tie") + label(g, r.E, "E", "t-tie", -12, -8, "end");
+      s += dot(g, r.R, "p-tie") + label(g, r.R, "R", "t-tie", 4, 24);
+      if (!small) [r.E, r.R].forEach(p => {
+        const q = g.xy([p[0], 1 - p[0]]);
+        s += `<text class="t-small t-tie" x="${(q[0] + 34).toFixed(1)}" y="${(q[1] + 4).toFixed(1)}">${(p[0] * 100).toFixed(1)}</text>`;
+      });
+    }
+    if (st >= 3 && !r.twoPhase && r.S > 0) {
+      const q = g.xy(r.M); s += `<text class="one-phase" text-anchor="middle" x="${q[0].toFixed(1)}" y="${(q[1] - 16).toFixed(1)}">one phase</text>`;
+    }
+    /* drag handles */
+    const hf = g.xy(r.Fp); s += `<circle class="handle" data-h="F" cx="${hf[0].toFixed(1)}" cy="${hf[1].toFixed(1)}" r="18"/>`;
+    if (st >= 2) { const hm = g.xy(r.M); s += `<circle class="handle" data-h="M" cx="${hm[0].toFixed(1)}" cy="${hm[1].toFixed(1)}" r="18"/>`; }
+    box.innerHTML = s + "</svg>";
+  }
+
+  function explain() {
+    const r = res, st = state.step, isDef = state.F === DEF.F && Math.abs(state.xF - DEF.xF) < 1e-9 && state.S === DEF.S;
+    const ord = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
+    let h = "";
+    if (st === 1) {
+      h = `<h3>1. Plot F and S</h3><p>The feed is ${f0(r.F)} kg with ${(r.xF * 100).toFixed(1)}% A and ${((1 - r.xF) * 100).toFixed(1)}% C. It holds no solvent, so F lies on side A–C.</p>
+           <p>The solvent is pure, so S is the S corner.</p>`;
+    } else if (st === 2) {
+      h = `<h3>2. Mixing point M</h3><p>Add the two streams. <span class="bal">M lies on the line F–S.</span></p>
+           <div class="eq">M = F + S = ${f0(r.F)} + ${f0(r.S)} = ${f0(r.Mflow)} kg</div>
+           <div class="eq">(x<sub>A</sub>)<sub>M</sub> = ${f3(r.xF)}(${f0(r.F)}) / ${f0(r.Mflow)} = ${f3(r.M[0])}</div>
+           <div class="eq">(x<sub>C</sub>)<sub>M</sub> = ${f3(1 - r.xF)}(${f0(r.F)}) / ${f0(r.Mflow)} = ${f3(r.M[1])}</div>
+           <div class="eq">(x<sub>S</sub>)<sub>M</sub> = ${f0(r.S)} / ${f0(r.Mflow)} = ${f3(1 - r.M[0] - r.M[1])}</div>
+           <p class="note">Lever rule: F/S = ${r.S > 0 ? (r.F / r.S).toFixed(2) : "∞"}, so M is ${(100 * r.S / r.Mflow).toFixed(0)}% of the way from F to S.</p>`;
+    } else if (!r.twoPhase) {
+      h = `<h3>${st}. ${STEPS[st - 1]}</h3><p class="warn">M is outside the solubility curve.</p>
+           <p>The mixture is one liquid phase. There is no tie line and nothing separates. Change the solvent amount until M is inside the curve.</p>`;
+    } else if (st === 3) {
+      const where = r.between === 0 ? "below the 1st drawn tie line" : r.between >= 8 ? "above the 8th drawn tie line" : `between the ${ord[r.between - 1]} and ${ord[r.between]} drawn tie lines, counting up from the base`;
+      h = `<h3>3. Tie line through M</h3><p>M is inside the solubility curve, so the mixture splits into two liquids.</p>
+           <p><span class="tie">The tie line through M</span> lies ${where}.</p>
+           <p class="note">By hand: slide a ruler between the two neighbouring tie lines until it passes through M.</p>`;
+    } else if (st === 4) {
+      h = `<h3>4. Read E and R</h3><p>The ends of the tie line are the two phases at equilibrium.</p>
+           <div class="eq">E: A ${f3(r.E[0])}, C ${f3(r.E[1])}, S ${f3(1 - r.E[0] - r.E[1])}</div>
+           <div class="eq">R: A ${f3(r.R[0])}, C ${f3(r.R[1])}, S ${f3(1 - r.R[0] - r.R[1])}</div>` +
+          (isDef ? `<p class="note">Slide 5-29 reads the nearest drawn tie line instead: E 0.400 / 0.110 / 0.490 and R 0.100 / 0.861 / 0.039. That line passes just beside M.</p>` : "");
+    } else {
+      h = `<h3>5. Flows</h3><p>Lever rule along the tie line, with E + R = M.</p>
+           <div class="eq">E/R = MR/EM = (${f3(r.M[0])} − ${f3(r.R[0])}) / (${f3(r.E[0])} − ${f3(r.M[0])}) = ${f3(r.ratio)}</div>
+           <div class="eq">E = ${f1(r.Eflow)} kg,  R = ${f1(r.Rflow)} kg</div>
+           <div class="eq">check on A: ${f3(r.E[0])}(${f1(r.Eflow)}) + ${f3(r.R[0])}(${f1(r.Rflow)}) = ${f1(r.E[0] * r.Eflow + r.R[0] * r.Rflow)} kg</div>` +
+          (isDef ? `<p class="note">With the slide's read-off values the solute balance gives E = 167 kg and the carrier balance 174 kg. The tie line drawn exactly through M gives 174 kg from every balance.</p>` : "");
+    }
+    $("explain").innerHTML = h;
+  }
+
+  function sheet() {
+    const r = res, st = state.step, na = `<td class="na">–</td>`;
+    const row = (name, show, kg, p) => `<tr><td>${name}</td>` + (show ? `<td>${kg === null ? "–" : f1(kg)}</td><td>${f3(p[0])}</td><td>${f3(p[1])}</td><td>${f3(Math.max(0, 1 - p[0] - p[1]))}</td>` : na + na + na + na) + "</tr>";
+    const two = r.twoPhase;
+    $("sheet").innerHTML = `<thead><tr><th>Stream</th><th>kg</th><th>x<sub>A</sub></th><th>x<sub>C</sub></th><th>x<sub>S</sub></th></tr></thead><tbody>` +
+      row("Feed F", true, r.F, r.Fp) + row("Solvent S", true, r.S, r.Sp) + row("Mixture M", st >= 2, r.Mflow, r.M) +
+      row("Extract E", st >= 4 && two, st >= 5 ? r.Eflow : null, two ? r.E : [0, 0]) + row("Raffinate R", st >= 4 && two, st >= 5 ? r.Rflow : null, two ? r.R : [0, 0]) + "</tbody>";
+    $("kv").innerHTML = (st >= 5 && two)
+      ? `<dt>Solute recovered in the extract</dt><dd class="big">${(100 * r.recovery).toFixed(0)}%</dd>
+         <dt>Extract with the solvent removed</dt><dd>${(100 * r.solventFree).toFixed(0)}% A</dd>
+         <dt>Feed</dt><dd>${(100 * r.xF).toFixed(0)}% A</dd>`
+      : (st >= 3 && !two ? `<dt>Phases</dt><dd>one</dd>` : "");
+  }
+
+  function render(src) {
+    res = solve(state.F, state.xF, state.S);
+    $("outXF").textContent = f3(state.xF);
+    if ($("inXF").value != state.xF) $("inXF").value = state.xF;
+    if (src !== "slider") $("inS").value = sliderFromS(state.S).toFixed(0);
+    if (src !== "num") $("inSnum").value = state.S;
+    [...$("chips").querySelectorAll("button")].forEach(b => { const n = +b.dataset.step; b.classList.toggle("on", n === state.step); b.classList.toggle("done", n < state.step); b.setAttribute("aria-current", n === state.step ? "step" : "false"); });
+    $("back").disabled = state.step <= 1; $("next").disabled = state.step >= 5;
+    draw(); explain(); sheet();
+  }
+
+  /* dragging F and M on the diagram */
+  const plot = $("plot");
+  const toFrac = e => {                                 // pointer -> (xA, xC)
+    const rc = plot.querySelector("svg").getBoundingClientRect(), k = geo.W / rc.width;
+    const x = (e.clientX - rc.left) * k, y = (e.clientY - rc.top) * k;
+    const xA = (geo.top + geo.h - y) / geo.h, xC = (x - geo.mx - xA * geo.L / 2) / geo.L; return [xA, xC];
+  };
+  plot.addEventListener("pointerdown", e => { const h = e.target.dataset && e.target.dataset.h; if (h) { drag = h; plot.setPointerCapture(e.pointerId); e.preventDefault(); } });
+  plot.addEventListener("pointermove", e => {
+    if (!drag) return; const p = toFrac(e);
+    if (drag === "F") { state.xF = Math.min(0.5, Math.max(0.05, Math.round(p[0] * 200) / 200)); }
+    else {                                              // project on F-S: t = fraction from F toward S
+      const a = cart([state.xF, 1 - state.xF]), q = cart(p), t = Math.min(0.92, Math.max(0, 1 - (q[0] * a[0] + q[1] * a[1]) / (a[0] * a[0] + a[1] * a[1])));
+      state.S = Math.round(state.F * t / (1 - t));
+    }
+    render();
+  });
+  const end = () => { drag = null; };
+  plot.addEventListener("pointerup", end); plot.addEventListener("pointercancel", end);
+
+  if (typeof ResizeObserver !== "undefined") { let w0 = 0; new ResizeObserver(() => { const w = Math.round(plot.clientWidth); if (w !== w0) { w0 = w; if (res) draw(); } }).observe(plot); }
+  window.addEventListener("resize", () => res && draw());
+  render();
+})();
+</script>
+</body>
+</html>

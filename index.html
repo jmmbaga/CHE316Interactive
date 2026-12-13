@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHE 316 Interactive Book</title>
+<meta name="description" content="Interactive simulators for CHE 316 Separation Process Engineering, organised by module.">
+<style>
+:root{
+  --paper:#f4f2ec; --panel:#ffffff; --side:#fbfaf6; --ink:#17202c; --muted:#5d6877; --rule:#ddd9cd; --navy:#1c3f6e; --gold:#a87c00; --chip:#ebe8de;
+  --ok:#18803a; --hover:#efece2; --active:#e4ecf7;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --serif:Georgia,"Iowan Old Style","Palatino Linotype",Palatino,serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sbw:318px;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#10151c; --panel:#161d27; --side:#131921; --ink:#e8edf3; --muted:#9ba7b7; --rule:#27323f; --navy:#9cc2f3; --gold:#e6b93e; --chip:#1f2935; --ok:#5ccf80; --hover:#1b2430; --active:#1d3049; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;display:flex;flex-direction:column}
+a{color:var(--navy)}
+button{font:inherit;color:inherit}
+/* top bar */
+.bar{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--rule);background:var(--panel);flex:0 0 auto}
+.bar .brand{font-family:var(--serif);font-size:18px;font-weight:700;color:var(--navy);text-decoration:none;white-space:nowrap}
+.bar .brand small{font-family:var(--sans);font-weight:500;font-size:12px;color:var(--muted);margin-left:8px;letter-spacing:.04em}
+.bar .sp{flex:1}
+.ibtn{border:1px solid var(--rule);background:var(--chip);border-radius:5px;padding:5px 10px;cursor:pointer;font-size:13px;font-weight:500}
+.ibtn:hover{border-color:var(--navy)}
+.ibtn[disabled]{opacity:.4;cursor:default}
+#menu{display:none}
+/* layout */
+.shell{flex:1 1 auto;display:flex;min-height:0}
+.side{width:var(--sbw);flex:0 0 var(--sbw);background:var(--side);border-right:1px solid var(--rule);overflow:auto;padding:12px 10px 24px}
+.side.wide-hidden{display:none}
+.search{width:100%;border:1px solid var(--rule);background:var(--panel);border-radius:5px;padding:7px 10px;font:inherit;margin-bottom:10px}
+.search:focus{outline:2px solid var(--navy);outline-offset:1px}
+.toc details{margin:0 0 4px}
+.toc summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:8px;padding:7px 8px;border-radius:5px;font-weight:600}
+.toc summary::-webkit-details-marker{display:none}
+.toc summary:hover{background:var(--hover)}
+.toc .num{font-family:var(--serif);font-size:17px;color:var(--gold);min-width:20px}
+.toc summary .t{flex:1;font-size:14px}
+.toc summary .c{font-size:11px;color:var(--muted);font-weight:500}
+.toc ul{list-style:none;margin:2px 0 6px 16px;padding:0;border-left:1px solid var(--rule)}
+.toc li a{display:flex;gap:8px;align-items:baseline;padding:5px 8px 5px 10px;text-decoration:none;color:var(--ink);font-size:13.5px;border-radius:0 5px 5px 0}
+.toc li a:hover{background:var(--hover)}
+.toc li a[aria-current="page"]{background:var(--active);font-weight:600;box-shadow:inset 3px 0 0 var(--navy)}
+.toc .dotv{width:8px;height:8px;border-radius:50%;border:1px solid var(--muted);flex:0 0 8px;transform:translateY(0)}
+.toc .dotv.on{background:var(--ok);border-color:var(--ok)}
+.toc .none{padding:6px 10px;font-size:13px;color:var(--muted)}
+.sidefoot{margin-top:14px;padding-top:10px;border-top:1px solid var(--rule);font-size:12px;color:var(--muted)}
+.sidefoot a{display:block;padding:3px 8px;text-decoration:none}
+.main{flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column}
+.page{max-width:1000px;width:100%;margin:0 auto;padding:26px 28px 40px}
+/* home */
+.hero{border-bottom:2px solid var(--navy);padding-bottom:16px;margin-bottom:22px}
+.hero .eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.hero h1{font-family:var(--serif);font-size:clamp(28px,4vw,42px);line-height:1.1;margin:6px 0 8px;color:var(--navy)}
+.hero p{margin:0;max-width:64ch;color:var(--muted);font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.mcard{display:block;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
+.mcard:hover{border-color:var(--navy);transform:translateY(-1px)}
+.mcard .n{font-family:var(--serif);font-size:30px;color:var(--gold);line-height:1}
+.mcard h3{font-family:var(--serif);font-size:18px;margin:4px 0 4px;color:var(--navy)}
+.mcard p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
+.mcard .apps{font-size:12px;color:var(--muted)}
+.mcard .apps b{color:var(--ink);font-weight:600}
+.section-h{font-family:var(--serif);font-size:22px;color:var(--navy);margin:28px 0 10px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.tbl th,.tbl td{padding:8px 12px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+.tbl th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--side)}
+.tbl tr:last-child td{border-bottom:0}
+.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:1px 7px;border-radius:10px;background:var(--chip);color:var(--muted);margin-right:4px}
+.tag.t-sim{background:#dfe9f7;color:#1c3f6e}.tag.t-step{background:#e6f1e1;color:#2a6a1e}.tag.t-anim{background:#f7e8d6;color:#8a5200}.tag.t-ex{background:#ece3f5;color:#5b2f8a}
+@media (prefers-color-scheme: dark){.tag.t-sim{background:#1d3049;color:#9cc2f3}.tag.t-step{background:#1c3524;color:#8fd9a3}.tag.t-anim{background:#3a2c18;color:#f0b34a}.tag.t-ex{background:#2d2340;color:#c9a8f0}}
+/* module and app pages */
+.crumb{font-size:13px;color:var(--muted);margin-bottom:6px}
+.crumb a{color:var(--muted)}
+.page h2.title{font-family:var(--serif);font-size:clamp(24px,3vw,32px);margin:0 0 6px;color:var(--navy);line-height:1.15}
+.lede{color:var(--muted);margin:0 0 14px;max-width:72ch;font-size:15.5px}
+.appcard{display:block;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin-bottom:10px;text-decoration:none;color:inherit}
+.appcard:hover{border-color:var(--navy)}
+.appcard h3{font-size:16px;margin:2px 0 3px;color:var(--navy)}
+.appcard p{margin:0;color:var(--muted);font-size:13.5px}
+.explore{background:var(--panel);border:1px solid var(--rule);border-left:4px solid var(--gold);border-radius:6px;padding:8px 14px;margin:0 0 12px}
+.explore summary{cursor:pointer;font-weight:600;font-size:14px}
+.explore ul{margin:8px 0 4px 18px;padding:0}
+.explore li{margin:3px 0;font-size:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.tools .sp{flex:1}
+.stagewrap{position:relative;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--panel);height:clamp(620px,calc(100vh - 190px),1400px)}
+.stagewrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--panel)}
+.stagewrap .load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;pointer-events:none;transition:opacity .2s}
+.stagewrap .load.done{opacity:0}
+.hint{font-size:12.5px;color:var(--muted);margin:8px 2px 0}
+.pn{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.pn a{flex:1;border:1px solid var(--rule);border-radius:8px;padding:9px 14px;background:var(--panel);text-decoration:none;color:inherit;max-width:49%}
+.pn a:hover{border-color:var(--navy)}
+.pn small{display:block;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+.pn .nx{text-align:right;margin-left:auto}
+.pn .empty{visibility:hidden}
+.prose p{max-width:72ch}
+.prose h3{font-family:var(--serif);color:var(--navy);margin:20px 0 6px}
+kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--chip)}
+.fs .bar,.fs .side{display:none}
+.fs .page{padding:8px}
+.fs .stagewrap{height:calc(100vh - 70px)}
+@media (max-width:860px){
+  #menu{display:inline-block}
+  .side{position:fixed;z-index:30;top:49px;bottom:0;left:0;transform:translateX(-102%);transition:transform .2s;width:min(88vw,340px);box-shadow:0 0 30px rgba(0,0,0,.25)}
+  .side.open{transform:none}
+  .bar .brand small{display:none}
+  .page{padding:18px 14px 30px}
+  .stagewrap{height:calc(100vh - 150px);min-height:560px}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <button class="ibtn" id="menu" aria-label="Open the contents">☰ Contents</button>
+  <a class="brand" href="#/home">CHE 316<small>Interactive Book</small></a>
+  <span class="sp"></span>
+  <button class="ibtn" id="wide" title="Hide or show the contents">Focus</button>
+</header>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Contents">
+    <input class="search" id="q" type="search" placeholder="Search the apps" aria-label="Search the apps">
+    <div class="toc" id="toc"></div>
+    <div class="sidefoot">
+      <a href="#/home">Home</a>
+      <a href="#/about">How to use this book</a>
+      <a href="#" id="reset">Clear my progress</a>
+    </div>
+  </nav>
+  <main class="main" id="main"><div class="page" id="page"></div></main>
+</div>
+
+<script>
+/* ===================================================================
+   CONTENT. Edit this block to add, move or rename apps.
+   Each app file must be inside the apps/ folder next to this page.
+   =================================================================== */
+var BOOK = {
+  title: "CHE 316 Separation Process Engineering",
+  subtitle: "An interactive book of simulators, steppers and animations, one set for each module. Open an app, change the sliders, and compare what happens with the worked examples in the notes.",
+  modules: [
+    { id:"m1", num:1, title:"Vapour–liquid equilibrium",
+      intro:"Equilibrium is the foundation of every stage-based separation. These apps connect the picture of molecules leaving and entering a liquid to the T–x–y and x–y diagrams, and show how non-ideality bends the curves and creates an azeotrope.",
+      apps:[
+        { id:"vle-ideal", file:"Module1_VLE_Animation_BenzTol.html", type:"Animation", title:"VLE of benzene and toluene, animated",
+          blurb:"A piston-cylinder with a liquid pool and a vapour space. Change T, P and the overall composition and watch the mixture boil, partly vaporise or condense, with the T–x–y and x–y diagrams tracking the same state.",
+          tags:["raoult","bubble point","dew point","txy","xy","flash","benzene","toluene"],
+          explore:["Raise the temperature through the bubble and dew points and note where V/F leaves 0 and reaches 1.","At the two-phase point, compare x and y. Which component is richer in the vapour?","Raise the pressure at fixed T. Which way does the mixture move on the T–x–y diagram?"] },
+        { id:"vle-nonideal", file:"Module1_VLE_NonIdeal_Animation.html", type:"Animation", title:"Non-ideal VLE and azeotropes",
+          blurb:"Turn the non-ideality dial from Raoult's law (grey dashed curves) up to the literature value. Activity coefficients, the bent equilibrium curve and the azeotrope appear together.",
+          tags:["activity coefficient","van laar","margules","azeotrope","ethanol","water","non-ideal"],
+          explore:["Start at zero non-ideality, then raise the dial until the bubble and dew curves touch. What happens to α there?","Use the azeotrope button for ethanol/water and read the composition and temperature.","Change the pressure. Does the azeotrope move?"] }
+      ]},
+    { id:"m2", num:2, title:"Flash and batch distillation",
+      intro:"One equilibrium stage and the simplest multistage idea. A flash drum is the operating line meeting the equilibrium curve, two drums in series show the first step towards a column, and Rayleigh distillation shows what changes when the pot composition drifts.",
+      apps:[
+        { id:"flash", file:"Module1_FlashDrum_Animation.html", type:"Animation", title:"Flash drum",
+          blurb:"A feed is heated and flashed into a drum. Specify the drum temperature or V/F and see the stream table, the operating line on the x–y diagram, the tie line on the T–x–y diagram, and V/F against temperature.",
+          tags:["flash","operating line","tie line","stream table","recovery"],
+          explore:["Slide V/F and watch the operating line rotate about (z, z).","Switch to ethanol/water with the literature non-ideality and flash through the azeotrope region.","Compare the recovery of the light component at V/F = 0.3 and 0.7."] },
+        { id:"two-flash", file:"Module1_TwoFlashDrums_Animation.html", type:"Stepper", title:"Two flash drums in series",
+          blurb:"Send the vapour or the liquid of drum 1 to drum 2. The two operating lines step along the equilibrium curve, and the app compares the product with a single drum of the same product yield.",
+          tags:["flash","cascade","staging","operating lines","enrichment"],
+          explore:["Use the vapour cascade and note how much richer y₂ is than a single drum with the same overall V/F.","Switch to the liquid cascade and compare the final liquid.","Explain why the product flow falls as you add stages."] },
+        { id:"rayleigh", file:"Module1_Rayleigh_Animation.html", type:"Animation", title:"Rayleigh (simple batch) distillation",
+          blurb:"A pot, condenser and receiver. The pot is boiled off and the vapour collected. The app shows the pot, the vapour now and the cumulative distillate against the fraction distilled, with a single-flash comparison.",
+          tags:["batch","rayleigh","pot","distillate","azeotrope"],
+          explore:["Scrub the fraction distilled and watch the pot temperature rise.","Compare the cumulative distillate with a single flash at the same fraction.","With ethanol/water, see how the distillate approaches the azeotrope."] }
+      ]},
+    { id:"m3", num:3, title:"Binary distillation: McCabe–Thiele",
+      intro:"Staging a column on the x–y diagram. The stepper finds the stages, the feed stage and the minimum reflux. The extensions add a second feed, open steam, and finish with pressure-swing distillation for an azeotropic system.",
+      apps:[
+        { id:"mt", file:"Module3_McCabeThiele_Stepper.html", type:"Stepper", title:"McCabe–Thiele stage stepper",
+          blurb:"Set the feed, product purities, q and reflux, then step off the stages one at a time. A column sketch fills in with the feed stage, and the minimum reflux comes from the pinch.",
+          tags:["mccabe","thiele","stages","reflux","q-line","pinch","fenske","total reflux"],
+          explore:["Lower R/R_min towards 1 and watch the stage count climb.","Tick total reflux and compare N_min with the Fenske value.","Change q from 1 to 0 and see where the feed stage moves."] },
+        { id:"mt-ext", file:"Module3_McCabeThiele_Extensions.html", type:"Stepper", title:"McCabe–Thiele: side feeds and open steam",
+          blurb:"One or two feeds, a reboiler or open steam. Each feed adds a section and an operating line. The app compares the stage count with the feeds mixed, and with the other bottom arrangement.",
+          tags:["side feed","open steam","multiple feeds","operating lines"],
+          explore:["Turn on the second feed and compare with mixing both feeds into one.","Switch to open steam and note where the stripping line now ends.","Combine both and read the steam rate."] },
+        { id:"pressure-swing", file:"Advanced_PressureSwing_Distillation_Explorer.html", type:"Explorer", title:"Pressure-swing distillation of THF and water",
+          blurb:"Two columns at different pressures break a minimum-boiling azeotrope. The azeotrope composition moves with pressure, and the recycle follows from the balances.",
+          tags:["azeotrope","pressure swing","thf","water","recycle","wilson"],
+          explore:["Shrink the pressure swing and watch the recycle ratio blow up.","Reduce the distillate approach δ and see what happens to the stages.","Compare the stage counts of the two columns."] }
+      ]},
+    { id:"m4", num:4, title:"Absorption and stripping",
+      intro:"Gas–liquid separations with a countercurrent liquid. The stepper finds the minimum liquid rate and the number of stages, and the packed-column app turns stages into a packing height.",
+      apps:[
+        { id:"abs-strip", file:"Module4_Absorption_Stripping_Stepper.html", type:"Stepper", title:"Absorption and stripping: minimum L/V and stages",
+          blurb:"The operating line and the equilibrium curve give the stages by stepping. The minimum liquid rate (absorber) or gas rate (stripper) is the pinch. The Kremser result is shown alongside, with Example 4-2 as the default.",
+          tags:["absorption","stripping","kremser","minimum L/V","stages","example 4-2","ammonia"],
+          explore:["Lower the flow towards the minimum and watch the stage count rise.","Compare the stepped stage count with the Kremser value.","Give the equilibrium line some curvature and see what the Kremser result misses."] },
+        { id:"packed", file:"Module4_Packed_Absorber_Height.html", type:"Explorer", title:"Packed absorber height: HTU, NTU and HETP",
+          blurb:"Z = H_OG × N_OG, with the two-film interface construction at any height, the share of each film, and a comparison with the stage method Z = N × HETP.",
+          tags:["packed","htu","ntu","hetp","height","film","interface","hog","nog"],
+          explore:["Move the position slider and watch the interface point and film shares change.","Compare a gas-film and a liquid-film controlled case.","See how a fixed HETP drifts from the HTU–NTU curve as L/V changes."] }
+      ]},
+    { id:"m5", num:5, title:"Liquid–liquid extraction",
+      intro:"Separation by solvent. These apps follow the worked examples of the module.",
+      apps:[
+        { id:"lle-52", file:"Example_5-2_single_stage_1.html", type:"Example", title:"Example 5.2: one equilibrium stage",
+          blurb:"The single-stage extraction example from the module as an interactive page.",
+          tags:["extraction","single stage","ternary","lle","example 5.2"],
+          explore:["Change the inputs and compare the result with the worked example in the notes."] },
+        { id:"lle-53", file:"Example_5-3_countercurrent_1.html", type:"Example", title:"Example 5-3: countercurrent stages",
+          blurb:"The countercurrent extraction example from the module as an interactive page.",
+          tags:["extraction","countercurrent","ternary","lle","example 5.3"],
+          explore:["Change the inputs and compare the result with the worked example in the notes."] },
+        { id:"lle-hn", file:"Module5_HunterNash_Cascade.html", type:"Animation", title:"Hunter–Nash: the countercurrent cascade",
+          blurb:"Example 5-3 drawn as a cascade. The stages sit in a row with the extract and raffinate flows between them, linked to the tie line and operating line on the triangle for the selected stage.",
+          tags:["hunter-nash","cascade","countercurrent","delta point","stage balance","example 5.3"],
+          explore:["Press Play and watch each stage's flows and compositions change along the cascade.","Check that E_j − R_(j+1) is the same constant for every stage: that constant is Δ.","Lower the solvent toward S_min and watch the stage count and the flows grow."] }
+      ]},
+    { id:"m6", num:6, title:"Contacting equipment design",
+      intro:"From stages to hardware. Once a separation needs a certain number of equilibrium stages, the column has to be sized so that vapour and liquid contact properly. The explorer shows how a distillation column moves between operating regimes as the flows change.",
+      apps:[
+        { id:"column-op", file:"Module6_Column_Operation_Explorer_3.html", type:"Explorer", title:"Distillation column: operating regimes",
+          blurb:"Move the vapour and liquid rates and watch a tray or packed distillation column pass through weeping (or poor wetting), normal operation, entrainment (or loading) and flooding. The first view uses the numbers of Examples 6-1 and 6-2, with the operating window, the stages needed and the composition profile alongside.",
+          tags:["distillation","operating regime","flooding","weeping","entrainment","tray","packed","diameter","hexane","heptane","example 6-1","example 6-2"],
+          explore:["Raise the vapour rate and note the percentage of flooding at which the regime changes.","Size the diameter for 75 % of flooding, then lower the vapour rate until the column weeps.","Switch between tray and packed mode and compare the operating window.","See how the stages the column can supply change the top purity."] }
+      ]},
+    { id:"m7", num:7, title:"Adsorption",
+      intro:"Batch and fixed-bed adsorption: the isotherm, the operating line of a batch contact, what happens when the carbon is split into several charges, and the breakthrough of a packed bed.",
+      apps:[
+        { id:"iso-batch", file:"Module7_Isotherm_and_Batch_Examples.html", type:"Example", title:"Examples 7.1 and 7.2: isotherm fit and batch contact",
+          blurb:"Fit the isotherm from the data and use it for a single batch contact.",
+          tags:["isotherm","freundlich","batch","example 7.1","example 7.2"],
+          explore:["Change the data or the carbon mass and compare with the worked examples in the notes."] },
+        { id:"batch-ads", file:"Module7_Batch_Adsorption_Explorer.html", type:"Explorer", title:"Batch adsorption: one batch to many",
+          blurb:"One batch, several fresh charges in series (cross-current), or countercurrent. Each batch is an operating line that meets the isotherm. Watch the same total carbon clean the water better as the stages increase.",
+          tags:["batch","cross-current","countercurrent","isotherm","freundlich","stages"],
+          explore:["Compare one 1.4 kg batch with two 0.7 kg batches.","Switch to countercurrent and compare the removal for the same total carbon.","Read the carbon needed for 95 % removal at 1 to 6 stages."] },
+        { id:"fixed-bed", file:"Module7_Fixed_Bed_Adsorber_Explorer.html", type:"Explorer", title:"Fixed-bed adsorber explorer",
+          blurb:"The breakthrough curve and the sizing of a fixed bed.",
+          tags:["fixed bed","breakthrough","scale-up","bed volume"],
+          explore:["Change the flow and bed size and watch the breakthrough time move."] }
+      ]},
+    { id:"m8", num:8, title:"Membrane separations",
+      intro:"Rate-based separations. Gas permeation is staged by modules, reverse osmosis fights the osmotic pressure, and the animation shows why pressure has to exceed π before water flows the other way.",
+      apps:[
+        { id:"osmosis", file:"Module8_Osmosis_and_RO_Animation.html", type:"Animation", title:"Osmosis and reverse osmosis, animated",
+          blurb:"Pure water on one side, salt solution on the other, and a piston that applies pressure. Move the pressure through the osmotic pressure and watch the flow reverse.",
+          tags:["osmosis","reverse osmosis","osmotic pressure","membrane"],
+          explore:["Start at P = 0 and note which way the water flows and what happens to π.","Set P equal to π and see the flow stop.","Raise P well above π and find where recovery stops."] },
+        { id:"ro", file:"Module8_RO_Explorer.html", type:"Explorer", title:"Reverse osmosis: one module or several",
+          blurb:"Flux J_w = A_w(Δp − Δπ) with concentration polarization, marched along the area. Compare single, parallel and series modules (with an interstage booster) and a two-pass system.",
+          tags:["ro","polarization","modules","series","two-pass","example 8.3"],
+          explore:["Reproduce Example 8.3, then turn polarization on.","Add a pressure drop to a series train and try the booster.","Compare single-pass and two-pass product salinity against recovery."] },
+        { id:"gp", file:"Module8_Gas_Permeation_Explorer.html", type:"Explorer", title:"Gas permeation: one module or several",
+          blurb:"Perfectly mixed binary gas permeation as in Example 8.2. Compare one module, parallel modules, modules in series and a two-stage cascade with recycle, and plot purity against recovery.",
+          tags:["gas permeation","selectivity","stage cut","cascade","example 8.2"],
+          explore:["Reproduce Example 8.2, then raise the selectivity.","Compare series and parallel at equal total area.","Plot the purity against recovery curves for single, series and cascade."] },
+        { id:"ropol", file:"M8_App_RO_Polarization_Examples8.3-8.5.html", type:"Example", title:"RO and concentration polarization: Examples 8.3 to 8.5",
+          blurb:"Seawater RO, the plant and the test cell worked step by step, showing what concentration polarization does to the flux, rejection and required area.",
+          tags:["ro","polarization","example 8.3","example 8.4","example 8.5","rejection"],
+          explore:["Work Example 8.3 first with polarization off, then on, and compare the flux.","Raise the pressure and watch the salt flux stay constant while the water flux rises.","Lower the temperature and see how much extra area Example 8.4 needs."] },
+        { id:"roplant", file:"Module8_RO_Plant_Explorer.html", type:"Explorer", title:"Seawater RO plant explorer",
+          blurb:"A seawater RO plant with the pressure balance along the module, flux and permeate salinity against applied pressure, and the osmotic limit on recovery.",
+          tags:["ro","seawater","recovery","osmotic limit","polarization","permeate salinity"],
+          explore:["Raise recovery and watch the concentrate osmotic pressure approach the applied pressure.","Read the pressure balance plot to see where along the module the driving force falls to zero.","Compare permeate salinity at low and high applied pressure."] }
+      ]}
+  ]
+};
+/* =================================================================== */
+
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var APPS=[], BYID={}, MODBY={};
+BOOK.modules.forEach(function(m){ MODBY[m.id]=m; m.apps.forEach(function(a,i){ a.mod=m; a.idx=APPS.length; APPS.push(a); BYID[a.id]=a; }); });
+var TYPECLS={Animation:"t-anim",Stepper:"t-step",Explorer:"t-sim",Example:"t-ex"};
+
+/* progress (per browser, optional) */
+var visited={}; try{ visited=JSON.parse(localStorage.getItem("che316book")||"{}"); }catch(e){}
+function saveV(){ try{ localStorage.setItem("che316book",JSON.stringify(visited)); }catch(e){} }
+
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+
+/* ---- table of contents ---- */
+var openMods={};
+function buildTOC(filter){
+  var f=(filter||"").trim().toLowerCase(), out="", any=false;
+  BOOK.modules.forEach(function(m){
+    var items=m.apps.filter(function(a){ if(!f) return true; return (a.title+" "+a.blurb+" "+a.tags.join(" ")+" "+m.title).toLowerCase().indexOf(f)>=0; });
+    if(!items.length) return; any=true;
+    var isOpen=f?true:(openMods[m.id]!==false);
+    var done=m.apps.filter(function(a){return visited[a.id];}).length;
+    out+='<details data-m="'+m.id+'"'+(isOpen?' open':'')+'><summary><span class="num">'+m.num+'</span><span class="t">'+esc(m.title)+'</span><span class="c">'+done+'/'+m.apps.length+'</span></summary><ul>';
+    items.forEach(function(a){ out+='<li><a href="#/'+a.id+'" data-a="'+a.id+'"><span class="dotv'+(visited[a.id]?' on':'')+'"></span><span>'+esc(a.title)+'</span></a></li>'; });
+    out+='</ul></details>';
+  });
+  if(!any) out='<div class="none">No app matches "'+esc(filter)+'".</div>';
+  $("toc").innerHTML=out;
+  Array.prototype.forEach.call($("toc").querySelectorAll("details"),function(d){ d.addEventListener("toggle",function(){ if(!f) openMods[d.dataset.m]=d.open; }); });
+  markCurrent();
+}
+function markCurrent(){
+  var cur=route().id;
+  Array.prototype.forEach.call($("toc").querySelectorAll("a"),function(a){ if(a.dataset.a===cur) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+}
+
+/* ---- routing ---- */
+function route(){
+  var h=location.hash.replace(/^#\/?/,"").split("?")[0];
+  if(!h||h==="home") return {kind:"home",id:null};
+  if(h==="about") return {kind:"about",id:null};
+  if(h.indexOf("mod/")===0&&MODBY[h.slice(4)]) return {kind:"mod",id:h.slice(4)};
+  if(BYID[h]) return {kind:"app",id:h};
+  return {kind:"home",id:null};
+}
+function typeTag(a){ return '<span class="tag '+(TYPECLS[a.type]||"")+'">'+esc(a.type)+'</span>'; }
+
+function renderHome(){
+  var cards="", total=APPS.length, done=APPS.filter(function(a){return visited[a.id];}).length;
+  BOOK.modules.forEach(function(m){
+    var names=m.apps.map(function(a){return esc(a.title);}).join("; ");
+    cards+='<a class="mcard" href="#/mod/'+m.id+'"><div class="n">'+m.num+'</div><h3>'+esc(m.title)+'</h3><p>'+esc(m.intro.split(". ")[0])+'.</p><div class="apps"><b>'+m.apps.length+(m.apps.length===1?' app':' apps')+'</b></div></a>';
+  });
+  var rows=""; APPS.forEach(function(a){ rows+='<tr><td>'+a.mod.num+'</td><td><a href="#/'+a.id+'">'+esc(a.title)+'</a></td><td>'+typeTag(a)+'</td><td>'+(visited[a.id]?'<span style="color:var(--ok)">opened</span>':'')+'</td></tr>'; });
+  $("page").innerHTML='<div class="hero"><div class="eyebrow">Course companion</div><h1>'+esc(BOOK.title)+'</h1><p>'+esc(BOOK.subtitle)+'</p></div>'
+   +'<div class="tools"><a class="ibtn" style="text-decoration:none" href="#/'+APPS[0].id+'">Start at the first app</a><a class="ibtn" style="text-decoration:none" href="#/about">How to use this book</a><span class="sp"></span><span class="hint">'+done+' of '+total+' apps opened on this device</span></div>'
+   +'<div class="grid">'+cards+'</div><div class="section-h">All apps</div><table class="tbl"><thead><tr><th>Module</th><th>App</th><th>Type</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>';
+  document.title="CHE 316 Interactive Book";
+}
+function renderMod(id){
+  var m=MODBY[id], list="";
+  m.apps.forEach(function(a){ list+='<a class="appcard" href="#/'+a.id+'">'+typeTag(a)+'<h3>'+esc(a.title)+'</h3><p>'+esc(a.blurb)+'</p></a>'; });
+  var prev=BOOK.modules[BOOK.modules.indexOf(m)-1], next=BOOK.modules[BOOK.modules.indexOf(m)+1];
+  $("page").innerHTML='<div class="crumb"><a href="#/home">Contents</a> › Module '+m.num+'</div><h2 class="title">Module '+m.num+': '+esc(m.title)+'</h2><p class="lede">'+esc(m.intro)+'</p>'+list
+   +'<div class="pn">'+(prev?'<a href="#/mod/'+prev.id+'"><small>Previous module</small>Module '+prev.num+': '+esc(prev.title)+'</a>':'<a class="empty"></a>')+(next?'<a class="nx" href="#/mod/'+next.id+'"><small>Next module</small>Module '+next.num+': '+esc(next.title)+'</a>':'')+'</div>';
+  document.title="Module "+m.num+" · CHE 316 Interactive Book";
+}
+function renderAbout(){
+  $("page").innerHTML='<div class="crumb"><a href="#/home">Contents</a> › How to use this book</div><h2 class="title">How to use this book</h2><div class="prose">'
+   +'<p>Each module has a small set of interactive apps. They run in your browser, with no installation and no account. Use the contents on the left to move between modules, or the Previous and Next buttons at the top and bottom of every app.</p>'
+   +'<h3>Working with an app</h3><p>Open the "What to explore" box above each app for a few things to try. Change one slider at a time and ask what you expected before looking at the result. Most apps check themselves with a material balance or a closed-form answer, so you can see when a result is reliable.</p>'
+   +'<h3>Keyboard</h3><p><kbd>Alt</kbd> + <kbd>←</kbd> and <kbd>Alt</kbd> + <kbd>→</kbd> move to the previous and next app. <kbd>/</kbd> jumps to the search box.</p>'
+   +'<h3>Screens</h3><p>The apps are drawn for a laptop screen. On a phone, turn the phone sideways, or use the Open in a new tab button above an app to give it the full window. The Focus button at the top hides the contents.</p>'
+   +'<h3>Progress</h3><p>The dots next to each app turn green once you have opened it. This is stored only in your own browser and can be cleared at the bottom of the contents.</p>'
+   +'<h3>Models behind the apps</h3><p>The apps use simplified models chosen for teaching: ideal and activity-coefficient VLE, constant molar overflow, dilute-solution absorption, film-model mass transfer and similar. Each app lists its assumptions on the page. They are not design tools.</p></div>';
+  document.title="How to use · CHE 316 Interactive Book";
+}
+function renderApp(a){
+  var prev=APPS[a.idx-1], next=APPS[a.idx+1], m=a.mod;
+  var ex=a.explore.map(function(t){return '<li>'+esc(t)+'</li>';}).join("");
+  var nav='<div class="pn">'+(prev?'<a href="#/'+prev.id+'"><small>Previous · Module '+prev.mod.num+'</small>'+esc(prev.title)+'</a>':'<a class="empty"></a>')+(next?'<a class="nx" href="#/'+next.id+'"><small>Next · Module '+next.mod.num+'</small>'+esc(next.title)+'</a>':'')+'</div>';
+  $("page").innerHTML='<div class="crumb"><a href="#/home">Contents</a> › <a href="#/mod/'+m.id+'">Module '+m.num+': '+esc(m.title)+'</a></div>'
+   +'<h2 class="title">'+typeTag(a)+' '+esc(a.title)+'</h2><p class="lede">'+esc(a.blurb)+'</p>'
+   +'<details class="explore" open><summary>What to explore</summary><ul>'+ex+'</ul></details>'
+   +'<div class="tools"><button class="ibtn" id="pv"'+(prev?'':' disabled')+'>← Previous</button><button class="ibtn" id="nx"'+(next?'':' disabled')+'>Next →</button><span class="sp"></span>'
+   +'<button class="ibtn" id="rl">Reload app</button><button class="ibtn" id="fs">Full screen</button><a class="ibtn" style="text-decoration:none" id="nt" target="_blank" rel="noopener" href="apps/'+encodeURI(a.file)+'">Open in a new tab</a></div>'
+   +'<div class="stagewrap" id="sw"><div class="load" id="ld">Loading…</div><iframe id="fr" title="'+esc(a.title)+'" src="apps/'+encodeURI(a.file)+'" allow="fullscreen" loading="eager"></iframe></div>'
+   +'<div class="hint" id="hn"></div>'+nav;
+  document.title=a.title+" · CHE 316 Interactive Book";
+  var fr=$("fr"), ld=$("ld");
+  fr.addEventListener("load",function(){ ld.classList.add("done"); $("hn").textContent=""; });
+  setTimeout(function(){ if(!ld.classList.contains("done")) $("hn").textContent="Still loading. If the frame stays blank, check that the apps folder sits next to index.html and that "+a.file+" is inside it."; },5000);
+  $("pv").addEventListener("click",function(){ if(prev) location.hash="#/"+prev.id; });
+  $("nx").addEventListener("click",function(){ if(next) location.hash="#/"+next.id; });
+  $("rl").addEventListener("click",function(){ ld.classList.remove("done"); fr.src=fr.src; });
+  $("fs").addEventListener("click",function(){ var el=$("sw"); if(el.requestFullscreen) el.requestFullscreen(); else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen(); });
+  visited[a.id]=true; saveV(); buildTOC($("q").value);
+}
+function render(){
+  var r=route();
+  if(r.kind==="home") renderHome(); else if(r.kind==="about") renderAbout(); else if(r.kind==="mod") renderMod(r.id); else renderApp(BYID[r.id]);
+  markCurrent(); $("main").scrollTop=0; $("side").classList.remove("open");
+  try{ if(r.kind==="app") localStorage.setItem("che316last",r.id); }catch(e){}
+}
+
+/* ---- events ---- */
+window.addEventListener("hashchange",render);
+$("q").addEventListener("input",function(){ buildTOC($("q").value); });
+$("q").addEventListener("keydown",function(e){ if(e.key==="Enter"){ var a=$("toc").querySelector("a"); if(a){ location.hash=a.getAttribute("href"); } } });
+$("menu").addEventListener("click",function(){ $("side").classList.toggle("open"); });
+$("wide").addEventListener("click",function(){ var s=$("side"); s.classList.toggle("wide-hidden"); $("wide").textContent=s.classList.contains("wide-hidden")?"Show contents":"Focus"; });
+$("reset").addEventListener("click",function(e){ e.preventDefault(); if(confirm("Clear the record of which apps you have opened on this device?")){ visited={}; saveV(); buildTOC($("q").value); render(); } });
+document.addEventListener("keydown",function(e){
+  var t=e.target&&e.target.tagName; if(t==="INPUT"||t==="TEXTAREA") return;
+  if(e.key==="/"){ e.preventDefault(); $("q").focus(); return; }
+  if(e.altKey&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){ var r=route(); if(r.kind!=="app") return; var a=BYID[r.id], n=APPS[a.idx+(e.key==="ArrowRight"?1:-1)]; if(n){ e.preventDefault(); location.hash="#/"+n.id; } }
+});
+document.addEventListener("fullscreenchange",function(){});
+
+buildTOC(""); render();
+})();
+</script>
+</body>
+</html>

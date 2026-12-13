@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reverse Osmosis Explorer: one module to many</title>
+<style>
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --cell:#f7f9fb; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --grid:#e1e6ec;
+  --navy:#1c3f6e; --chip:#e8edf3;
+  --liq:#1f5fbf; --sol:#c62828; --ok:#18803a; --bad:#c4302b;
+  --s1:#c62828; --s2:#1a7f37; --s3:#7b3fb8; --s4:#d98a00;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0f151c; --panel:#161e28; --cell:#1b2531; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#263241;
+    --navy:#9cc2f3; --chip:#202b38; --liq:#6aa8ff; --sol:#ff8176; --ok:#5ccf80; --bad:#ff8176;
+    --s1:#ff8176; --s2:#5ccf80; --s3:#c39bf0; --s4:#f0b34a; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;padding:18px 16px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:2px 0 4px;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:95ch}
+.app{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,0.85fr);gap:16px;align-items:start}
+@media (max-width:950px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
+svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--navy);border-radius:5px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1;font:inherit;font-size:13.5px;font-weight:500;border:0;background:transparent;color:var(--navy);padding:6px 8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel)}
+.btn{font:inherit;font-size:13px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:8px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.chk{display:block;font-size:13.5px;margin:2px 0 6px}
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+dl.nums dd.good{color:var(--ok);font-weight:600}dl.nums dd.big{font-size:16px;font-weight:600;color:var(--navy)}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-family:var(--mono)}
+th,td{padding:3px 6px;text-align:right;border-bottom:1px solid var(--rule)}
+th{color:var(--muted);font-family:var(--sans);font-weight:600;font-size:12px}
+td:first-child,th:first-child{text-align:left}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.note{font-size:13.5px}.note p{margin:0 0 6px}.note b{color:var(--navy)}
+.ax{stroke:var(--muted);stroke-width:1;fill:none}.gl{stroke:var(--grid);stroke-width:1;fill:none}
+.tk{font-size:11px;fill:var(--muted)}.lb{font-size:12px;fill:var(--ink)}
+.hide{display:none!important}
+.warn{color:var(--bad);font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow">CHE 316 · Module 8 · Membranes</div>
+    <h1>Reverse osmosis explorer: one module, or several</h1>
+    <p>Water flux J<sub>w</sub> = A<sub>w</sub>[Δp − Δπ], with concentration polarization from the film model, marched along the membrane area so the feed gets saltier as water leaves. Compare one module, parallel modules, modules in series (with or without an interstage booster) and a two-pass system. Defaults reproduce Example 8.3 (J<sub>w</sub> ≈ 66 L m⁻² h⁻¹).</p>
+  </div>
+
+  <div class="app">
+    <div class="panel">
+      <div class="card">
+        <h2>Pressures along the membrane</h2>
+        <svg id="p1" viewBox="0 0 660 330"></svg>
+      </div>
+      <div class="card">
+        <h2>Flux and recovery along the membrane</h2>
+        <svg id="p2" viewBox="0 0 660 300"></svg>
+      </div>
+      <div class="card">
+        <h2>Flow diagram</h2>
+        <svg id="flow" viewBox="0 0 660 250"></svg>
+      </div>
+      <div class="card">
+        <h2>Product salinity against recovery, sweeping total area</h2>
+        <svg id="p3" viewBox="0 0 660 320"></svg>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <h2>Arrangement</h2>
+        <div class="seg" id="modeseg">
+          <button data-m="single" aria-pressed="true">Single</button>
+          <button data-m="parallel" aria-pressed="false">Parallel</button>
+          <button data-m="series" aria-pressed="false">Series</button>
+          <button data-m="twopass" aria-pressed="false">Two-pass</button>
+        </div>
+        <div class="presets">
+          <button class="btn" data-p="ex83">Example 8.3</button>
+          <button class="btn" data-p="pol">With polarization</button>
+          <button class="btn" data-p="hi">High recovery</button>
+          <button class="btn" data-p="ser">Series × 3</button>
+          <button class="btn" data-p="two">Two-pass</button>
+        </div>
+        <div class="sl" id="Nrow"><label for="N">Number of modules, N</label><output id="oN"></output>
+          <input id="N" type="range" min="1" max="6" step="1" value="3"></div>
+        <label class="chk hide" id="brow"><input type="checkbox" id="boost"> interstage booster pump (restore Δp to each module)</label>
+        <div class="sl hide" id="frow"><label for="f">Area in pass 1</label><output id="of"></output>
+          <input id="f" type="range" min="0.5" max="0.95" step="0.05" value="0.8"></div>
+        <div class="sl hide" id="dp2row"><label for="dp2">Pass 2 applied pressure (bar)</label><output id="odp2"></output>
+          <input id="dp2" type="range" min="3" max="60" step="1" value="15"></div>
+        <label class="chk hide" id="rrow"><input type="checkbox" id="rec" checked> recycle pass-2 reject to pass-1 feed</label>
+        <div class="sl"><label for="A">Total membrane area (m²)</label><output id="oA"></output>
+          <input id="A" type="range" min="5" max="600" step="1" value="30"></div>
+        <div class="sl"><label for="Q0">Feed flow (m³/h)</label><output id="oQ0"></output>
+          <input id="Q0" type="range" min="1" max="200" step="0.5" value="40"></div>
+        <div class="sl"><label for="c0">Feed salt concentration (g/L)</label><output id="oc0"></output>
+          <input id="c0" type="range" min="1" max="70" step="0.5" value="35"></div>
+      </div>
+
+      <div class="card">
+        <h2>Membrane</h2>
+        <div class="sl"><label for="Aw">Water permeability A<sub>w</sub> (L m⁻² h⁻¹ bar⁻¹)</label><output id="oAw"></output>
+          <input id="Aw" type="range" min="0.2" max="6" step="0.1" value="2"></div>
+        <div class="sl"><label for="dp">Applied pressure Δp (bar)</label><output id="odp"></output>
+          <input id="dp" type="range" min="5" max="100" step="1" value="60"></div>
+        <div class="sl"><label for="drop">Pressure drop per module (bar)</label><output id="odrop"></output>
+          <input id="drop" type="range" min="0" max="6" step="0.1" value="0"></div>
+        <div class="sl"><label for="Rj">True rejection of salt (%)</label><output id="oRj"></output>
+          <input id="Rj" type="range" min="90" max="99.99" step="0.01" value="99.5"></div>
+        <div class="sl"><label for="beta">Osmotic pressure per g/L (bar)</label><output id="obeta"></output>
+          <input id="beta" type="range" min="0.5" max="1.0" step="0.01" value="0.77">
+          <span class="sub">Linear: π = 0.77 c gives 27 bar for 35 g/L, the measured seawater value used in Example 8.3.</span></div>
+        <label class="chk"><input type="checkbox" id="noPol" checked> ignore concentration polarization</label>
+        <div class="sl" id="krow"><label for="k">Mass-transfer coefficient k (L m⁻² h⁻¹)</label><output id="ok"></output>
+          <input id="k" type="range" min="20" max="2000" step="10" value="200"></div>
+        <div class="warn hide" id="warn"></div>
+      </div>
+
+      <div class="card">
+        <h2>Result</h2>
+        <dl class="nums" id="nums"></dl>
+      </div>
+
+      <div class="card">
+        <h2>Per module</h2>
+        <table id="tab"></table>
+      </div>
+
+      <div class="card note">
+        <h2>What is going on</h2>
+        <p><b>Single module:</b> water leaves, the retentate gets saltier, π rises and the net driving pressure falls along the membrane. The flux at the exit end is lower than at the inlet.</p>
+        <p><b>Parallel:</b> the feed and area are split equally. Each module sees the same conditions, so nothing changes.</p>
+        <p><b>Series:</b> the retentate of one module feeds the next. In this model a train without pressure loss behaves like one long module. A pressure drop hurts the last modules most. An interstage booster restores Δp and gives a little more water for extra pumping.</p>
+        <p><b>Two-pass:</b> the permeate of pass 1 is a weak brackish feed for pass 2. The product is far fresher, at a cost in area and energy. Pass-2 reject is much cleaner than the raw feed, so it is usually recycled.</p>
+        <p><b>Polarization:</b> turn it on. The wall concentration c<sub>w</sub> = c<sub>b</sub>e<sup>J/k</sup> (film model) raises the osmotic pressure at the membrane, so the flux drops, as in the added example (k = 200 gives 50.8 L m⁻² h⁻¹).</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var COLS=["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--liq)","var(--sol)"];
+var st={mode:"single",N:3,boost:false,f:0.8,dp2:15,rec:true,A:30,Q0:40,c0:35,Aw:2,dp:60,drop:0,Rj:99.5,beta:0.77,noPol:true,k:200};
+
+function props(){ return {Aw:st.Aw,R:st.Rj/100,beta:st.beta,k:st.noPol?1e9:st.k}; }
+
+/* local flux: J = Aw [dp - beta R cw], cw = cb u /(R+(1-R)u), u = exp(J/k) */
+function flux(cb,dp,o){
+  if(dp<=0||cb<=0) return {J:0,cw:cb};
+  var lo=0,hi=o.Aw*dp,k,J,u,cw,g;
+  for(k=0;k<60;k++){ J=(lo+hi)/2; u=Math.exp(Math.min(J/o.k,50)); cw=cb*u/(o.R+(1-o.R)*u); g=o.Aw*(dp-o.beta*o.R*cw)-J; if(g>0) lo=J; else hi=J; }
+  J=(lo+hi)/2; u=Math.exp(Math.min(J/o.k,50)); cw=cb*u/(o.R+(1-o.R)*u);
+  return {J:J,cw:cw};
+}
+/* one module marched along its area */
+function ro(Qf,cf,A,dp0,drop,o){
+  var n=50,dA=A/n,Q=Qf,c=cf,Qp=0,Sp=0,i,dp,fl,dQ,cp,salt,prof=[];
+  for(i=0;i<n;i++){
+    dp=dp0-drop*(i+0.5)/n; fl=flux(c,dp,o);
+    dQ=fl.J*dA/1000; if(dQ>0.98*Q) dQ=0.98*Q;
+    cp=(1-o.R)*fl.cw; salt=dQ*cp;
+    prof.push({x:(i+0.5)*dA,dp:dp,pib:o.beta*c,piw:o.beta*fl.cw,J:fl.J,rec:(Qp+dQ/2)/Qf});
+    c=(Q*c-salt)/(Q-dQ); Q-=dQ; Qp+=dQ; Sp+=salt;
+  }
+  return {Qf:Qf,cf:cf,A:A,dp0:dp0,Qp:Qp,cp:Qp>0?Sp/Qp:0,Qr:Q,cr:c,prof:prof,Jav:A>0?Qp*1000/A:0};
+}
+function runArr(mode,N,A,Q0,c0,o,p){
+  var mods=[],i,out={mode:mode},m,E=0;
+  if(mode==="single"){ m=ro(Q0,c0,A,p.dp,p.drop,o); mods.push(m); E=Q0*p.dp; }
+  else if(mode==="parallel"){ m=ro(Q0/N,c0,A/N,p.dp,p.drop,o); for(i=0;i<N;i++) mods.push(m); E=Q0*p.dp; }
+  else if(mode==="series"){
+    var Q=Q0,c=c0;
+    for(i=0;i<N;i++){ var d0=p.boost?p.dp:p.dp-p.drop*i; m=ro(Q,c,A/N,d0,p.drop,o); mods.push(m); E+=(i===0?Q*p.dp:(p.boost?Q*p.drop:0)); Q=m.Qr; c=m.cr; }
+  } else {
+    var R=0,cR=c0,k,m1,m2,Rn,cRn,Q1,c1,f=p.f;
+    for(k=0;k<80;k++){
+      Q1=Q0+R; c1=(Q0*c0+R*cR)/Q1;
+      m1=ro(Q1,c1,A*f,p.dp,p.drop,o); m2=ro(m1.Qp,m1.cp,A*(1-f),p.dp2,p.drop,o);
+      if(!p.rec) break;
+      Rn=m2.Qr; cRn=m2.cr;
+      if(Math.abs(Rn-R)<1e-9*Q0&&Math.abs(cRn-cR)<1e-9*c0){ R=Rn; cR=cRn; break; }
+      R=0.5*R+0.5*Rn; cR=0.5*cR+0.5*cRn;
+    }
+    if(!p.rec){ R=0; cR=c0; }
+    Q1=Q0+R; c1=(Q0*c0+R*cR)/Q1;
+    m1=ro(Q1,c1,A*f,p.dp,p.drop,o); m2=ro(m1.Qp,m1.cp,A*(1-f),p.dp2,p.drop,o);
+    mods=[m1,m2]; out.R=R; out.cR=cR; E=Q1*p.dp+m1.Qp*p.dp2;
+  }
+  if(mode==="twopass"){
+    out.Qprod=mods[1].Qp; out.cprod=mods[1].cp; out.Qret=mods[0].Qr; out.cret=mods[0].cr;
+    if(!p.rec){ out.Qret2=mods[1].Qr; out.cret2=mods[1].cr; } else { out.Qret2=0; out.cret2=0; }
+  } else {
+    var Qp=0,S=0; mods.forEach(function(q){Qp+=q.Qp;S+=q.Qp*q.cp;});
+    out.Qprod=Qp; out.cprod=Qp>0?S/Qp:0;
+    if(mode==="parallel"){ out.Qret=mods.reduce(function(a,q){return a+q.Qr;},0); out.cret=mods[0].cr; }
+    else { out.Qret=mods[mods.length-1].Qr; out.cret=mods[mods.length-1].cr; }
+    out.Qret2=0; out.cret2=0;
+  }
+  out.rec=out.Qprod/Q0; out.mods=mods; out.E=E;
+  out.kwh=out.Qprod>0?0.02778*E/(0.8*out.Qprod):NaN;
+  return out;
+}
+
+/* ---- helpers ---- */
+function niceStep(range,n){var raw=range/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p;return (f<1.5?1:f<3?2:f<7?5:10)*p;}
+function ft(v){return (Math.round(v*1e4)/1e4).toString();}
+function f2(x){return x.toFixed(2);}
+function profileOf(r){
+  var arr=[],off=0;
+  var ms = r.mode==="parallel"?[r.mods[0]]:(r.mode==="twopass"?[r.mods[0]]:r.mods);
+  var Qf0=r.mods[0].Qf, Qpcum=0;
+  ms.forEach(function(m){ m.prof.forEach(function(q){ arr.push({x:off+q.x,dp:q.dp,pib:q.pib,piw:q.piw,J:q.J,rec:(Qpcum+q.rec*m.Qf)/Qf0}); }); off+=m.A; Qpcum+=m.Qp; });
+  return {pts:arr,xmax:off};
+}
+function lineChart(svgId,W,H,pts,series,opt){
+  var mL=56,mR=opt.right?52:16,mT=12,mB=42,pw=W-mL-mR,ph=H-mT-mB,s="",v;
+  var xmax=opt.xmax, ymax=opt.ymax, ymax2=opt.ymax2;
+  var X=function(x){return mL+pw*x/xmax;}, Y=function(y){return mT+ph*(1-y/ymax);}, Y2=function(y){return mT+ph*(1-y/(ymax2||1));};
+  var xs=niceStep(xmax,6),ys=niceStep(ymax,5);
+  for(v=0;v<=xmax*1.0001;v+=xs) s+='<line class="gl" x1="'+X(v)+'" y1="'+mT+'" x2="'+X(v)+'" y2="'+(mT+ph)+'"/><text class="tk" x="'+X(v)+'" y="'+(mT+ph+16)+'" text-anchor="middle">'+ft(v)+'</text>';
+  for(v=0;v<=ymax*1.0001;v+=ys) s+='<line class="gl" x1="'+mL+'" y1="'+Y(v)+'" x2="'+(mL+pw)+'" y2="'+Y(v)+'"/><text class="tk" x="'+(mL-6)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+ft(v)+'</text>';
+  if(opt.right){ for(v=0;v<=ymax2*1.0001;v+=niceStep(ymax2,5)) s+='<text class="tk" x="'+(mL+pw+6)+'" y="'+(Y2(v)+4)+'">'+ft(v)+'</text>'; }
+  s+='<rect class="ax" x="'+mL+'" y="'+mT+'" width="'+pw+'" height="'+ph+'"/>';
+  s+='<text class="lb" x="'+(mL+pw/2)+'" y="'+(H-6)+'" text-anchor="middle">'+opt.xl+'</text>';
+  s+='<text class="lb" transform="translate(13 '+(mT+ph/2)+') rotate(-90)" text-anchor="middle">'+opt.yl+'</text>';
+  if(opt.right) s+='<text class="lb" transform="translate('+(W-6)+' '+(mT+ph/2)+') rotate(-90)" text-anchor="middle">'+opt.yl2+'</text>';
+  series.forEach(function(se,i){
+    var d=pts.map(function(p){return X(p.x).toFixed(1)+","+(se.r?Y2(p[se.k]*(se.sc||1)):Y(p[se.k]*(se.sc||1))).toFixed(1);}).join(" ");
+    s+='<polyline fill="none" stroke="'+se.c+'" stroke-width="2.4"'+(se.dash?' stroke-dasharray="6 4"':'')+' points="'+d+'"/>';
+    s+='<text x="'+(mL+10)+'" y="'+(mT+16+i*15)+'" font-size="11.5" fill="'+se.c+'">'+(se.dash?'- - ':'● ')+se.n+'</text>';
+  });
+  (opt.marks||[]).forEach(function(xv){ s+='<line x1="'+X(xv)+'" y1="'+mT+'" x2="'+X(xv)+'" y2="'+(mT+ph)+'" stroke="var(--muted)" stroke-dasharray="2 4"/>'; });
+  $(svgId).innerHTML=s;
+}
+
+/* ---- charts ---- */
+function drawP1P2(r,pr){
+  var P=profileOf(pr), pts=P.pts;
+  var ym=0; pts.forEach(function(p){ym=Math.max(ym,p.dp,p.piw);}); ym=ym*1.08;
+  var marks=[]; if(r.mode==="series"){ var o=0; r.mods.forEach(function(m,i){ o+=m.A; if(i<r.mods.length-1) marks.push(o); }); }
+  lineChart("p1",660,330,pts,[
+    {k:"dp",n:"applied Δp",c:"var(--liq)"},
+    {k:"piw",n:"π at the wall",c:"var(--s1)"},
+    {k:"pib",n:"π in the bulk",c:"var(--s4)",dash:true}
+  ],{xmax:P.xmax,ymax:ym,xl:"membrane area from the inlet, m²"+(r.mode==="twopass"?" (pass 1)":""),yl:"pressure, bar",marks:marks});
+  var jm=0; pts.forEach(function(p){jm=Math.max(jm,p.J);}); jm*=1.15;
+  lineChart("p2",660,300,pts,[
+    {k:"J",n:"flux J_w, L m⁻² h⁻¹ (left)",c:"var(--s2)"},
+    {k:"rec",n:"cumulative recovery, % (right)",c:"var(--s3)",r:true,sc:100}
+  ],{xmax:P.xmax,ymax:jm,ymax2:100,right:true,xl:"membrane area from the inlet, m²",yl:"J_w",yl2:"recovery, %",marks:marks});
+}
+function drawFlow(r){
+  var s='<defs><marker id="al" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--liq)"/></marker><marker id="as" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--s2)"/></marker></defs>';
+  var ar=function(x1,y1,x2,y2,g){var c=g?"var(--s2)":"var(--liq)";return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="2.4" marker-end="url(#'+(g?"as":"al")+')"/>';};
+  var tx=function(x,y,t,c,a){return '<text x="'+x+'" y="'+y+'" font-size="11" fill="'+(c||"var(--ink)")+'" text-anchor="'+(a||"middle")+'">'+t+'</text>';};
+  var bx=function(x,y,w,h,t){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="5" fill="var(--cell)" stroke="var(--navy)" stroke-width="2"/><text x="'+(x+w/2)+'" y="'+(y+h/2+4)+'" font-size="12" font-weight="600" fill="var(--ink)" text-anchor="middle">'+t+'</text>';};
+  var m=r.mods,N=m.length,by=100,bh=48,i,bw,gap,x0;
+  var g=function(v){return v.toFixed(2);};
+  if(r.mode==="single"){
+    s+=bx(270,by,110,bh,"RO module")+ar(160,by+24,270,by+24)+tx(160,by+8,"feed "+g(st.Q0)+" m³/h","var(--liq)","start")+tx(160,by+42,"c = "+g(st.c0)+" g/L","var(--liq)","start");
+    s+=ar(380,by+24,480,by+24)+tx(385,by+8,"reject "+g(r.Qret),"var(--liq)","start")+tx(385,by+42,g(r.cret)+" g/L","var(--liq)","start");
+    s+=ar(325,by,325,by-55,true)+tx(335,by-36,"product "+g(r.Qprod)+" m³/h","var(--s2)","start")+tx(335,by-22,g(r.cprod)+" g/L","var(--s2)","start");
+  } else if(r.mode==="parallel"||r.mode==="series"){
+    bw=Math.min(84,520/N-16); gap=(540-N*bw)/Math.max(N-1,1); x0=70; if(N===1){x0=290;gap=0;}
+    var yh=by-44;
+    s+='<line x1="'+(x0+bw/2)+'" y1="'+yh+'" x2="'+(x0+(N-1)*(bw+gap)+bw/2)+'" y2="'+yh+'" stroke="var(--s2)" stroke-width="2.4"/>';
+    if(r.mode==="parallel"){
+      var yf=by+bh+34;
+      s+='<line x1="'+(x0+bw/2)+'" y1="'+yf+'" x2="'+(x0+(N-1)*(bw+gap)+bw/2)+'" y2="'+yf+'" stroke="var(--liq)" stroke-width="2.4"/>';
+      for(i=0;i<N;i++){ var x=x0+i*(bw+gap); s+=bx(x,by,bw,bh,"M"+(i+1))+ar(x+bw/2,yf,x+bw/2,by+bh)+'<line x1="'+(x+bw/2)+'" y1="'+by+'" x2="'+(x+bw/2)+'" y2="'+yh+'" stroke="var(--s2)" stroke-width="2.4"/>'; }
+      s+=tx(20,yf+16,"feed "+g(st.Q0)+" m³/h split equally","var(--liq)","start");
+    } else {
+      s+=ar(x0-56,by+24,x0,by+24)+tx(x0-62,by+8,"feed","var(--liq)","start");
+      for(i=0;i<N;i++){ var xx=x0+i*(bw+gap); s+=bx(xx,by,bw,bh,"M"+(i+1))+'<line x1="'+(xx+bw/2)+'" y1="'+by+'" x2="'+(xx+bw/2)+'" y2="'+yh+'" stroke="var(--s2)" stroke-width="2.4"/>';
+        if(i<N-1){ s+=ar(xx+bw,by+24,xx+bw+gap,by+24)+tx(xx+bw+gap/2,by+16,g(m[i].cr),"var(--liq)"); if(st.boost) s+=tx(xx+bw+gap/2,by+42,"pump","var(--sol)"); }
+        s+=tx(xx+bw/2,by+bh+16,g(m[i].cp)+" g/L","var(--s2)"); }
+      var xe=x0+(N-1)*(bw+gap)+bw;
+      s+=ar(xe,by+24,xe+56,by+24)+tx(xe+4,by+8,"reject","var(--liq)","start")+tx(xe+4,by+42,g(r.cret)+" g/L","var(--liq)","start");
+    }
+    s+=tx(20,yh-8,"pooled product "+g(r.Qprod)+" m³/h, "+g(r.cprod)+" g/L","var(--s2)","start");
+  } else {
+    s+=bx(180,by,110,bh,"Pass 1")+bx(400,by,110,bh,"Pass 2");
+    s+=ar(80,by+24,180,by+24)+tx(80,by+8,"feed "+g(st.Q0),"var(--liq)","start")+tx(80,by+42,g(st.c0)+" g/L","var(--liq)","start");
+    s+=ar(235,by+bh,235,by+bh+48)+tx(245,by+bh+30,"reject "+g(r.Qret)+", "+g(r.cret)+" g/L","var(--liq)","start");
+    s+=ar(290,by+14,400,by+14,true)+tx(345,by+6,"permeate 1","var(--s2)")+tx(345,by-6,g(m[0].Qp)+", "+g(m[0].cp)+" g/L","var(--s2)");
+    s+=ar(510,by+14,600,by+14,true)+tx(515,by+6,"product","var(--s2)","start")+tx(515,by-6,g(r.Qprod)+", "+g(r.cprod)+" g/L","var(--s2)","start");
+    if(st.rec){ s+='<path d="M455,'+(by+bh)+' L455,'+(by+bh+38)+' L215,'+(by+bh+38)+' L215,'+(by+bh+2)+'" fill="none" stroke="var(--liq)" stroke-width="2.4" stroke-dasharray="5 4" marker-end="url(#al)"/>'+tx(335,by+bh+54,"recycle "+g(r.R)+" m³/h, "+g(r.cR)+" g/L","var(--liq)"); }
+    else s+=ar(455,by+bh,455,by+bh+40)+tx(465,by+bh+34,"reject 2 "+g(r.Qret2)+", "+g(r.cret2)+" g/L","var(--liq)","start");
+  }
+  s+=tx(12,242,"blue = feed / reject","var(--liq)","start")+tx(170,242,"green = permeate","var(--s2)","start");
+  $("flow").innerHTML=s;
+}
+function drawP3(r,o,p){
+  var W=660,H=320,mL=58,mR=16,mT=12,mB=42,pw=W-mL-mR,ph=H-mT-mB,s="",v,i;
+  var areas=[]; for(i=0;i<14;i++) areas.push(6*Math.pow(100,i/13));
+  var sets=[{n:"single / parallel",mode:"single",c:"var(--liq)"},{n:"two-pass",mode:"twopass",c:"var(--s1)"}];
+  var curves=sets.map(function(S){ return areas.map(function(a){ var q=runArr(S.mode,1,a,st.Q0,st.c0,o,p); return [q.rec,q.cprod]; }); });
+  var ymin=-3.5,ymax=1.2;
+  var X=function(c){return mL+pw*c;}, Y=function(cp){var l=Math.log10(Math.max(cp,1e-4));return mT+ph*(1-(l-ymin)/(ymax-ymin));};
+  for(v=0;v<=1.0001;v+=0.2) s+='<line class="gl" x1="'+X(v)+'" y1="'+mT+'" x2="'+X(v)+'" y2="'+(mT+ph)+'"/><text class="tk" x="'+X(v)+'" y="'+(mT+ph+16)+'" text-anchor="middle">'+ft(v)+'</text>';
+  for(v=-3;v<=1;v++) s+='<line class="gl" x1="'+mL+'" y1="'+Y(Math.pow(10,v))+'" x2="'+(mL+pw)+'" y2="'+Y(Math.pow(10,v))+'"/><text class="tk" x="'+(mL-6)+'" y="'+(Y(Math.pow(10,v))+4)+'" text-anchor="end">'+ft(Math.pow(10,v))+'</text>';
+  s+='<rect class="ax" x="'+mL+'" y="'+mT+'" width="'+pw+'" height="'+ph+'"/>';
+  s+='<text class="lb" x="'+(mL+pw/2)+'" y="'+(H-6)+'" text-anchor="middle">recovery, product / feed</text>';
+  s+='<text class="lb" transform="translate(13 '+(mT+ph/2)+') rotate(-90)" text-anchor="middle">product salt, g/L (log)</text>';
+  curves.forEach(function(c,ci){
+    s+='<polyline fill="none" stroke="'+sets[ci].c+'" stroke-width="2.4" points="'+c.map(function(q){return X(q[0]).toFixed(1)+","+Y(q[1]).toFixed(1);}).join(" ")+'"/>';
+    s+='<text x="'+(mL+10)+'" y="'+(mT+16+ci*15)+'" font-size="11.5" fill="'+sets[ci].c+'">● '+sets[ci].n+'</text>';
+  });
+  s+='<circle cx="'+X(r.rec)+'" cy="'+Y(r.cprod)+'" r="8" fill="none" stroke="var(--ink)" stroke-width="2"/>';
+  s+='<text x="'+(mL+pw-6)+'" y="'+(mT+ph-8)+'" font-size="11" fill="var(--muted)" text-anchor="end">area swept 6 to 600 m²; ring = current setting</text>';
+  $("p3").innerHTML=s;
+}
+
+function fill(r,o){
+  var h,n;
+  var Qs=st.Q0*st.c0, Qout=r.Qprod*r.cprod+r.Qret*r.cret+(r.Qret2||0)*(r.cret2||0);
+  var bal=st.Q0-r.Qprod-r.Qret-(r.Qret2||0), balS=Qs-Qout;
+  var Atot=st.A, Jav=r.Qprod*1000/Atot;
+  n='<div class="hd">Product</div>'
+   +'<dt>Flow</dt><dd class="big">'+f2(r.Qprod)+' m³/h</dd>'
+   +'<dt>Salt concentration</dt><dd>'+(r.cprod<0.1?r.cprod.toFixed(4):r.cprod.toFixed(3))+' g/L</dd>'
+   +'<dt>Recovery of feed</dt><dd class="big">'+(100*r.rec).toFixed(1)+' %</dd>'
+   +'<dt>Average flux (product / total area)</dt><dd>'+Jav.toFixed(1)+' L m⁻² h⁻¹</dd>'
+   +'<div class="hd">Reject</div>'
+   +'<dt>Flow</dt><dd>'+f2(r.Qret+(r.Qret2||0))+' m³/h</dd>'
+   +'<dt>Concentration (pass 1 or last module)</dt><dd>'+f2(r.cret)+' g/L</dd>'
+   +'<div class="hd">Energy</div>'
+   +'<dt>Pump energy, 80% efficient, no recovery</dt><dd>'+(isFinite(r.kwh)?r.kwh.toFixed(1):'–')+' kWh/m³ product</dd>'
+   +'<dt>Mass balance (water, salt)</dt><dd class="good">'+((Math.abs(bal)<1e-6*st.Q0&&Math.abs(balS)<1e-6*Qs)?'✓ closes':'off '+bal.toExponential(1))+'</dd>';
+  $("nums").innerHTML=n;
+  h='<tr><th>module</th><th>feed</th><th>c<sub>f</sub></th><th>Δp in</th><th>J avg</th><th>perm.</th><th>c<sub>p</sub></th></tr>';
+  r.mods.forEach(function(m,k){ h+='<tr><td><span class="dot" style="background:'+COLS[k%6]+'"></span>'+(r.mode==="twopass"?"Pass "+(k+1):k+1)+'</td><td>'+f2(m.Qf)+'</td><td>'+f2(m.cf)+'</td><td>'+m.dp0.toFixed(1)+'</td><td>'+m.Jav.toFixed(1)+'</td><td>'+f2(m.Qp)+'</td><td>'+(m.cp<0.1?m.cp.toFixed(4):m.cp.toFixed(3))+'</td></tr>'; });
+  $("tab").innerHTML=h;
+}
+
+/* ---- controls ---- */
+function update(){
+  var o=props(), p={dp:st.dp,drop:st.drop,boost:st.boost,f:st.f,dp2:st.dp2,rec:st.rec};
+  $("oN").textContent=st.N; $("of").textContent=(100*st.f).toFixed(0)+" %"; $("odp2").textContent=st.dp2+" bar";
+  $("oA").textContent=st.A.toFixed(0)+" m²"; $("oQ0").textContent=st.Q0.toFixed(1); $("oc0").textContent=st.c0.toFixed(1);
+  $("oAw").textContent=st.Aw.toFixed(1); $("odp").textContent=st.dp+" bar"; $("odrop").textContent=st.drop.toFixed(1)+" bar";
+  $("oRj").textContent=st.Rj.toFixed(2)+" %"; $("obeta").textContent=st.beta.toFixed(2); $("ok").textContent=st.k;
+  $("Nrow").classList.toggle("hide",!(st.mode==="parallel"||st.mode==="series"));
+  $("brow").classList.toggle("hide",st.mode!=="series");
+  $("frow").classList.toggle("hide",st.mode!=="twopass"); $("dp2row").classList.toggle("hide",st.mode!=="twopass"); $("rrow").classList.toggle("hide",st.mode!=="twopass");
+  $("krow").classList.toggle("hide",st.noPol);
+  Array.prototype.forEach.call($("modeseg").querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",b.dataset.m===st.mode);});
+  var w=$("warn");
+  if(st.dp<=st.beta*st.c0*o.R*0.999){ w.textContent="Applied pressure is below the feed osmotic pressure ("+(st.beta*st.c0).toFixed(1)+" bar): no water will permeate."; w.classList.remove("hide"); }
+  else w.classList.add("hide");
+  var r=runArr(st.mode,st.N,st.A,st.Q0,st.c0,o,p);
+  var pr=r;
+  drawP1P2(r,pr); drawFlow(r); fill(r,o); drawP3(r,o,p);
+}
+["N","f","dp2","A","Q0","c0","Aw","dp","drop","Rj","beta","k"].forEach(function(id){ $(id).addEventListener("input",function(){ st[id]=+$(id).value; update(); }); });
+["boost","rec","noPol"].forEach(function(id){ $(id).addEventListener("change",function(){ st[id]=$(id).checked; update(); }); });
+Array.prototype.forEach.call($("modeseg").querySelectorAll("button"),function(b){b.addEventListener("click",function(){st.mode=b.dataset.m;update();});});
+function setAll(o){ for(var k in o){ st[k]=o[k]; var el=$(k); if(el){ if(el.type==="checkbox") el.checked=o[k]; else el.value=o[k]; } } update(); }
+Array.prototype.forEach.call(document.querySelectorAll(".presets button"),function(b){b.addEventListener("click",function(){
+  var base={mode:"single",N:3,boost:false,f:0.8,dp2:15,rec:true,A:30,Q0:40,c0:35,Aw:2,dp:60,drop:0,Rj:99.5,beta:0.77,noPol:true,k:200}, p=b.dataset.p;
+  if(p==="pol") base.noPol=false;
+  else if(p==="hi"){ base.noPol=false; base.Q0=8; base.A=60; base.drop=1; }
+  else if(p==="ser"){ base.mode="series"; base.N=3; base.noPol=false; base.A=90; base.Q0=20; base.drop=3; }
+  else if(p==="two"){ base.mode="twopass"; base.noPol=false; base.A=120; base.Q0=10; base.f=0.8; base.dp2=15; }
+  setAll(base);
+});});
+update();
+})();
+</script>
+</body>
+</html>

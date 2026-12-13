@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Examples 8.3 to 8.5 RO and Polarization</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400;1,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* layout: the diagram is the working surface on the left; a narrow instrument panel on the right carries the
+   steps, the inputs and the worksheet. On a phone the panel drops under the diagram. */
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --grid:#dde3ea;
+  --navy:#1c3f6e; --gold:#a87c00; --tie:#18803a; --bal:#1d5fc4; --op:#c4302b; --dome:#e9f0fa; --chip:#e8edf3;
+  --s1:#2a78d6; --s2:#eb6834; --f1:#d5e4f7; --f2:#fbe0d5;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#253040;
+    --navy:#9cc2f3; --gold:#e6b93e; --tie:#5ccf80; --bal:#73adff; --op:#ff8176; --dome:#1a2534; --chip:#202b38;
+    --s1:#3987e5; --s2:#d95926; --f1:#1c3350; --f2:#4a2a1c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#253040;
+  --navy:#9cc2f3; --gold:#e6b93e; --tie:#5ccf80; --bal:#73adff; --op:#ff8176; --dome:#1a2534; --chip:#202b38;
+    --s1:#3987e5; --s2:#d95926; --f1:#1c3350; --f2:#4a2a1c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;
+  padding-block:18px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);width:100%}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:0;text-wrap:balance;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:70ch}
+.app{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(310px,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px;min-width:0}
+@media (min-width:901px){.stage{position:sticky;top:calc(10px + env(safe-area-inset-top,0px))}}
+#plot{width:100%;touch-action:none}
+#plot svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+.src{margin:4px 6px 2px;font-size:12.5px;color:var(--muted)}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.group{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px 14px;min-width:0}
+.group h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px}
+/* stepper */
+.steps{display:flex;flex-direction:column;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.chips button{font:inherit;font-size:13.5px;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 9px;cursor:pointer}
+.chips button .n{font-family:var(--mono);font-weight:500;margin-right:5px;color:var(--muted)}
+.chips button.done{background:transparent}
+.chips button.on{background:var(--navy);border-color:var(--navy);color:var(--panel)}
+.chips button.on .n{color:var(--panel)}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav button,.btn{font:inherit;font-weight:500;border:1px solid var(--navy);background:transparent;color:var(--navy);border-radius:4px;padding:6px 14px;cursor:pointer}
+.nav button.primary{background:var(--navy);color:var(--panel)}
+.nav button:disabled{opacity:.4;cursor:default}
+.nav .hint{font-size:12.5px;color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* explanation */
+#explain{border-left:4px solid var(--gold)}
+#explain h3{margin:0 0 6px;font-size:16px;font-weight:600}
+#explain p{margin:0 0 6px}
+#explain .eq{font-family:var(--mono);font-size:13.5px;margin:2px 0;overflow-x:auto;white-space:nowrap}
+#explain .note{font-size:13px;color:var(--muted);margin-top:8px}
+#explain .warn{color:var(--op);font-weight:500}
+.tie{color:var(--tie)} .bal{color:var(--bal)} .op{color:var(--op)}
+/* inputs */
+.field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin-bottom:10px}
+.field label{font-size:13.5px}
+.field output,.field .num{font-family:var(--mono);font-size:13.5px;font-variant-numeric:tabular-nums}
+.field input[type=range]{grid-column:1 / -1;width:100%;accent-color:var(--navy);margin:0}
+.field input[type=number]{width:6.2em;font:inherit;font-family:var(--mono);font-size:13.5px;padding:3px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.check{display:flex;gap:7px;align-items:center;font-size:13.5px}
+.check input{accent-color:var(--navy)}
+/* worksheet */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:4px 8px;text-align:right;font-family:var(--mono);font-size:13.5px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-family:var(--sans);font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.03em}
+th:first-child,td:first-child{text-align:left;font-family:var(--sans);font-weight:500}
+td.na{color:var(--muted)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin-top:10px;font-size:13.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.kv dd.big{font-size:17px;font-weight:500;color:var(--navy)}
+/* svg classes */
+.g-grid{stroke:var(--grid);stroke-width:1;fill:none}
+.g-axis{stroke:var(--ink);stroke-width:1.4;fill:none}
+.g-curve{stroke:var(--ink);stroke-width:2.2;fill:var(--dome);stroke-linejoin:round}
+.g-curve-nofill{stroke:var(--ink);stroke-width:2.2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.g-dome{fill:var(--dome);stroke:none}
+.g-tie0{stroke:var(--tie);stroke-width:1;opacity:.45;fill:none}
+.g-tie{stroke:var(--tie);stroke-width:2.6;fill:none;stroke-linecap:round}
+.g-bal{stroke:var(--bal);stroke-width:2;fill:none;stroke-linecap:round}
+.g-op{stroke:var(--op);stroke-width:1.8;fill:none;stroke-linecap:round}
+.g-op-d{stroke:var(--op);stroke-width:1.3;fill:none;stroke-dasharray:6 4}
+.g-guide{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 4;fill:none}
+.g-faint{opacity:.35}
+.p-ink{fill:var(--ink)} .p-bal{fill:var(--bal)} .p-tie{fill:var(--tie)} .p-op{fill:var(--op)}
+.t{fill:var(--ink);font-size:13px}
+.t-m{fill:var(--muted);font-size:12px}
+.t-lab{font-size:16px;font-weight:600;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.t-small{font-size:12px;paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+.t-ink{fill:var(--ink)} .t-bal{fill:var(--bal)} .t-tie{fill:var(--tie)} .t-op{fill:var(--op)} .t-muted{fill:var(--muted)}
+.handle{fill:transparent;cursor:grab}
+.one-phase{fill:var(--op);font-size:14px;font-weight:500}
+@media (prefers-reduced-motion:no-preference){.chips button,.nav button{transition:background-color .12s}}
+
+/* ---- Module 7 additions: charts ---- */
+.stage{position:relative}
+@media (min-width:901px){.stage{position:sticky}}
+.s1-line{stroke:var(--s1);stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.s2-line{stroke:var(--s2);stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.s2-dash{stroke-dasharray:7 4}
+.ink-line{stroke:var(--ink);stroke-width:2;fill:none;stroke-linejoin:round}
+.f1{fill:var(--f1)} .f2{fill:var(--f2)} .b1{fill:var(--s1)} .b2{fill:var(--s2)}
+.pt{fill:var(--ink);stroke:var(--panel);stroke-width:2}
+.pt-off{fill:var(--panel);stroke:var(--muted);stroke-width:1.5}
+.pt-key{fill:var(--panel);stroke:var(--ink);stroke-width:2.5}
+.g-ref{stroke:var(--ink);stroke-width:1;stroke-dasharray:5 4;fill:none}
+.g-cross{stroke:var(--muted);stroke-width:1;fill:none}
+.t-val{fill:var(--ink);font-size:12.5px;paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:2px 8px 4px;font-size:13px;color:var(--ink)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--s1)}
+.legend i.l2{border-top:3px dashed var(--s2)} .legend i.l2s{border-top:3px solid var(--s2)}
+.legend i.dot{width:10px;height:10px;border:0;border-radius:50%;background:var(--ink)}
+.legend i.sw1{height:12px;width:16px;border:0;background:var(--f1);outline:1px solid var(--s1)} .legend i.sw2{height:12px;width:16px;border:0;background:var(--f2);outline:1px solid var(--s2)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--panel);font-size:12.5px;line-height:1.35;padding:5px 8px;border-radius:4px;white-space:nowrap;z-index:5;font-variant-numeric:tabular-nums}
+td input[type=checkbox]{accent-color:var(--navy);margin:0}
+select{font:inherit;padding:3px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink)}
+#beds svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+
+/* ---- Module 8 additions ---- */
+#plot2{width:100%;touch-action:none;margin-top:6px;border-top:1px solid var(--rule);padding-top:6px}
+#plot2 svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+.dash{stroke-dasharray:3 4}
+.seg{display:inline-flex;border:1px solid var(--navy);border-radius:4px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--navy);padding:4px 10px;cursor:pointer}
+.seg button.on{background:var(--navy);color:var(--panel)}
+.kv dd.bad{color:var(--op)}
+#explain .eq b{font-weight:500;color:var(--navy)}
+.msg{font-size:13px;color:var(--op);margin:4px 0 0;min-height:1.2em}
+.s3-line{stroke:var(--tie);stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.b3{fill:var(--tie)}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">CHE 316 · Module 8 · Membrane separation</div>
+    <h1>Examples 8.3 to 8.5: reverse osmosis, and what polarization does to it</h1>
+    <p>Osmotic pressure, flux, membrane area, rejection, then the film model and the gel-layer limit. Change the data and watch the answers move.</p>
+  </header>
+
+  <main class="app">
+    <section class="stage" aria-label="Chart">
+      <div id="plot"></div>
+      <div class="legend" id="legend"></div>
+      <p class="src" id="note"></p>
+      <div class="tip" id="tip" hidden></div>
+    </section>
+
+    <aside class="panel">
+      <div class="group steps">
+        <h2>Steps</h2>
+        <ol class="chips" id="chips"></ol>
+        <div class="nav">
+          <button type="button" id="back">Back</button>
+          <button type="button" id="next" class="primary">Next</button>
+          <button type="button" id="restart">Start at step 1</button>
+          <span class="hint">or use ← →</span>
+        </div>
+      </div>
+
+      <div class="group" id="explain" aria-live="polite"></div>
+
+      <div class="group">
+        <h2>Worksheet</h2>
+        <dl class="kv" id="kv"></dl>
+      </div>
+
+      <div class="group" id="gSea">
+        <h2>Seawater and membrane (Example 8.3)</h2>
+        <div class="field"><label for="inW">NaCl, wt%</label><output id="outW">3.50</output>
+          <input type="range" id="inW" min="0.5" max="6" step="0.05" value="3.5"></div>
+        <div class="field"><label for="inPhi">Osmotic pressure</label>
+          <select id="inPhi"><option value="1">ideal, van 't Hoff</option><option value="0.8885" selected>measured-like (φ = 0.889)</option></select></div>
+        <div class="field"><label for="inAw">A<sub>w</sub> (L/m²·h·bar)</label><output id="outAw">2.0</output>
+          <input type="range" id="inAw" min="0.5" max="5" step="0.1" value="2"></div>
+        <div class="field"><label for="inDp">Applied pressure, Δp (bar)</label><output id="outDp">60</output>
+          <input type="range" id="inDp" min="10" max="100" step="1" value="60"></div>
+        <div class="field"><label for="inArea">Membrane area (m²)</label><input type="number" id="inArea" min="1" max="1000" step="1" value="30"></div>
+      </div>
+
+      <div class="group" id="gPlant" hidden>
+        <h2>Plant (Example 8.4)</h2>
+        <div class="field"><label for="inQ">Product, Q (L/day)</label><input type="number" id="inQ" min="1000" step="1000" value="750000"></div>
+        <div class="field"><label for="inAwd">A<sub>w</sub> (L/m²·day·kPa)</label><output id="outAwd">0.20</output>
+          <input type="range" id="inAwd" min="0.05" max="0.5" step="0.01" value="0.2"></div>
+        <div class="field"><label for="inDpd">Δp (kPa)</label><output id="outDpd">2500</output>
+          <input type="range" id="inDpd" min="800" max="6000" step="50" value="2500"></div>
+        <div class="field"><label for="inDpid">Δπ (kPa)</label><output id="outDpid">300</output>
+          <input type="range" id="inDpid" min="0" max="2000" step="25" value="300"></div>
+        <div class="field"><label for="inT">Design temperature (°C)</label>
+          <select id="inT"><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option></select></div>
+      </div>
+
+      <div class="group" id="gCell" hidden>
+        <h2>Test cell (Example 8.5)</h2>
+        <div class="field"><label for="inCf">Feed, c<sub>f</sub> (kg NaCl/m³)</label><output id="outCf">10.0</output>
+          <input type="range" id="inCf" min="1" max="40" step="0.5" value="10"></div>
+        <div class="field"><label for="inCp">Permeate, c<sub>p</sub> (kg/m³)</label><output id="outCp">0.40</output>
+          <input type="range" id="inCp" min="0.05" max="3" step="0.05" value="0.4"></div>
+        <div class="field"><label for="inQp">Permeate flow (10⁻⁸ m³/s)</label><output id="outQp">2.0</output>
+          <input type="range" id="inQp" min="0.5" max="6" step="0.1" value="2"></div>
+        <div class="field"><label for="inDpa">Δp (atm)</label><output id="outDpa">55</output>
+          <input type="range" id="inDpa" min="15" max="120" step="1" value="55"></div>
+      </div>
+
+      <div class="group" id="gPol" hidden>
+        <h2>Polarization and the gel layer</h2>
+        <div class="field"><label>System</label>
+          <span class="seg" id="sys"><button type="button" data-s="ro" class="on">seawater RO</button><button type="button" data-s="uf">protein UF</button></span></div>
+        <div id="polRO">
+          <div class="field"><label for="inK">k (L/m²·h), set by velocity</label><output id="outK">200</output>
+            <input type="range" id="inK" min="20" max="600" step="5" value="200"></div>
+          <div class="field"><label for="inR">Observed rejection, R<sub>obs</sub></label><output id="outR">0.995</output>
+            <input type="range" id="inR" min="0.9" max="1" step="0.001" value="0.995"></div>
+        </div>
+        <div id="polUF" hidden>
+          <div class="field"><label for="inCb">Bulk protein, c<sub>b</sub> (g/L)</label><output id="outCb">35</output>
+            <input type="range" id="inCb" min="5" max="250" step="1" value="35"></div>
+          <div class="field"><label for="inCg">Gel concentration, c<sub>g</sub> (g/L)</label><output id="outCg">300</output>
+            <input type="range" id="inCg" min="150" max="500" step="5" value="300"></div>
+          <div class="field"><label for="inKu">k (L/m²·h)</label><output id="outKu">36</output>
+            <input type="range" id="inKu" min="5" max="150" step="1" value="36"></div>
+          <div class="field"><label for="inLp">Clean permeability, L<sub>p</sub> (L/m²·h·bar)</label><output id="outLp">120</output>
+            <input type="range" id="inLp" min="20" max="300" step="5" value="120"></div>
+        </div>
+      </div>
+      <div class="row"><button type="button" class="btn" id="reset">Reset to the examples</button></div>
+    </aside>
+  </main>
+</div>
+
+<script>
+"use strict";
+/* Examples 8.3 to 8.5 (RO), the film model, and the gel-layer limit for UF */
+const RG_BAR = 0.08314, RG_ATM = 0.08205, TK = 298, MW = 58.44, RHO = 1.024;
+const AT = { 10: 1.58, 15: 1.34, 20: 1.15, 25: 1.0, 30: 0.84 };
+const piBar = (wt, phi) => 2 * (wt / 100 * RHO * 1000 / MW) * RG_BAR * TK * phi;                       // bar; NaCl, i = 2
+function roFlux(P, polar) {                                                                           // L/m2/h
+  const pi = piBar(P.wt, P.phi);
+  if (!polar) return Math.max(0, P.Aw * (P.dp - pi));
+  const a = P.Robs * pi; if (P.dp <= a) return 0;
+  let lo = 0, hi = P.Aw * P.dp; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (m - P.Aw * (P.dp - a * Math.exp(m / P.k)) < 0) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+function cell(P) {                                                                                    // Example 8.5, SI + atm
+  const R = 1 - P.cp / P.cf, Jv = P.Qp * 1e-8 / 2e-3, Jw = Jv * 1000;                                // m/s, kg/m2/s
+  const pif = P.cf / MW * 2 * RG_ATM * TK, pip = P.cp / MW * 2 * RG_ATM * TK, dpi = pif - pip, Aw = Jw / (P.dpa - dpi);
+  const Js = Jv * P.cp, B = Js / (P.cf - P.cp);
+  const rejAt = dp => { let cp = P.cp; let J = Jv; for (let i = 0; i < 100; i++) { const d = (P.cf - cp) / MW * 2 * RG_ATM * TK; J = Math.max(Aw * (dp - d) / 1000, 1e-12); cp = B * P.cf / (J + B); } return { R: 1 - cp / P.cf, Jv: J }; };
+  return { R, Jw, Jv, pif, pip, dpi, Aw, Js, B, frac: dpi / P.dpa, saltFrac: P.cp / 1000, rejAt };
+}
+function plant(P) { const Jw = P.Awd * (P.dpd - P.dpid), A25 = P.Q / Jw, A = A25 * AT[P.T]; return { Jw, A25, A, extra: AT[P.T] - 1, under: 1 - A25 / A }; }
+function uf(P) { const Jmax = P.Ku * Math.log(P.Cg / P.Cb), Jv = dp => Math.min(P.Lp * dp, Jmax); return { Jmax, onset: Jmax / P.Lp, Jv, cw: dp => P.Cb * Math.exp(Math.min(P.Lp * dp, Jmax) / P.Ku) }; }
+if (typeof module !== "undefined") module.exports = { piBar, roFlux, cell, plant, uf, AT };
+
+/* ------------------------------------------- interface ------------------------------------------- */
+if (typeof document !== "undefined") (function () {
+  const DEF = { wt: 3.5, phi: 0.8885, Aw: 2, dp: 60, area: 30, Q: 750000, Awd: 0.2, dpd: 2500, dpid: 300, T: 10, cf: 10, cp: 0.4, Qp: 2, dpa: 55, k: 200, Robs: 0.995, sys: "ro", Cb: 35, Cg: 300, Ku: 36, Lp: 120 };
+  const state = { ...DEF, step: 2 };
+  const STEPS = ["Osmotic pressure", "Flux and rate", "Area and temperature", "Rejection", "Polarization"];
+  const $ = id => document.getElementById(id);
+  const sup = { "-": "⁻", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+  const sci = (v, n = 3) => { if (!isFinite(v) || v === 0) return String(v); const e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e); return m.toFixed(n - 1) + "×10" + String(e).split("").map(c => sup[c]).join(""); };
+  const f = (v, n) => isFinite(v) ? v.toFixed(n) : "n/a";
+  let hover = null;
+
+  $("chips").innerHTML = STEPS.map((s, i) => `<li><button type="button" data-step="${i + 1}"><span class="n">${i + 1}</span>${s}</button></li>`).join("");
+  $("chips").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.step = +b.dataset.step; render(); } });
+  const go = d => { const s = state.step + d; if (s >= 1 && s <= 5) { state.step = s; render(); } };
+  $("back").addEventListener("click", () => go(-1)); $("next").addEventListener("click", () => go(1));
+  $("restart").addEventListener("click", () => { state.step = 1; render(); });
+  document.addEventListener("keydown", e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
+  const SL = [["inW", "wt", "outW", 2], ["inAw", "Aw", "outAw", 1], ["inDp", "dp", "outDp", 0], ["inAwd", "Awd", "outAwd", 2], ["inDpd", "dpd", "outDpd", 0], ["inDpid", "dpid", "outDpid", 0],
+    ["inCf", "cf", "outCf", 1], ["inCp", "cp", "outCp", 2], ["inQp", "Qp", "outQp", 1], ["inDpa", "dpa", "outDpa", 0], ["inK", "k", "outK", 0], ["inR", "Robs", "outR", 3],
+    ["inCb", "Cb", "outCb", 0], ["inCg", "Cg", "outCg", 0], ["inKu", "Ku", "outKu", 0], ["inLp", "Lp", "outLp", 0]];
+  SL.forEach(([i, k, o, n]) => $(i).addEventListener("input", e => { state[k] = +e.target.value; $(o).textContent = state[k].toFixed(n); render(); }));
+  $("inPhi").addEventListener("change", e => { state.phi = +e.target.value; render(); });
+  $("inT").addEventListener("change", e => { state.T = +e.target.value; render(); });
+  $("inArea").addEventListener("input", e => { if (+e.target.value > 0) { state.area = +e.target.value; render(); } });
+  $("inQ").addEventListener("input", e => { if (+e.target.value > 0) { state.Q = +e.target.value; render(); } });
+  $("sys").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.sys = b.dataset.s; render(); } });
+  $("reset").addEventListener("click", () => {
+    Object.assign(state, DEF, { step: state.step });
+    SL.forEach(([i, k, o, n]) => { $(i).value = state[k]; $(o).textContent = state[k].toFixed(n); });
+    $("inPhi").value = DEF.phi; $("inT").value = DEF.T; $("inArea").value = DEF.area; $("inQ").value = DEF.Q; render();
+  });
+
+  /* generic chart frame */
+  function frame(o) {
+    const box = $("plot"), W = Math.max(300, Math.round(box.clientWidth)), ml = 58, mr = 18, mt = 14, mb = 46;
+    const Hmax = window.innerWidth > 900 ? Math.max(300, window.innerHeight - 330) : Infinity, H = Math.round(Math.min(W * 0.66, Hmax));
+    const X = v => ml + (v - o.x0) / (o.x1 - o.x0) * (W - ml - mr), Y = v => mt + (o.y1 - v) / (o.y1 - o.y0) * (H - mt - mb), P = (x, y) => X(x).toFixed(1) + "," + Y(y).toFixed(1);
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${o.aria}">`;
+    for (const v of (o.xticks || Array.from({ length: Math.round((o.x1 - o.x0) / o.xt) + 1 }, (_, i) => o.x0 + i * o.xt))) s += `<path class="g-grid" d="M${X(v).toFixed(1)},${mt} V${H - mb}"/><text class="t-m" text-anchor="middle" x="${X(v).toFixed(1)}" y="${H - mb + 18}">${o.fx ? o.fx(v) : v}</text>`;
+    for (let v = o.y0; v <= o.y1 + 1e-9; v += o.yt) s += `<path class="g-grid" d="M${ml},${Y(v).toFixed(1)} H${W - mr}"/><text class="t-m" text-anchor="end" x="${ml - 8}" y="${(Y(v) + 4).toFixed(1)}">${v}</text>`;
+    s += `<path class="g-axis" d="M${ml},${mt} V${H - mb} H${W - mr}"/>`;
+    s += `<text class="t" text-anchor="middle" x="${(ml + (W - ml - mr) / 2).toFixed(1)}" y="${H - 8}">${o.xl}</text>`;
+    s += `<text class="t" text-anchor="middle" transform="translate(15,${(mt + (H - mt - mb) / 2).toFixed(1)}) rotate(-90)">${o.yl}</text>`;
+    return { s, W, H, ml, mr, mt, mb, X, Y, P, o };
+  }
+  const curve = (F, fn, cls, a, b, n = 160) => { const p = []; for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n, y = fn(x); if (isFinite(y)) p.push(F.P(x, Math.min(Math.max(y, F.o.y0), F.o.y1))); } return `<polyline class="${cls}" points="${p.join(" ")}"/>`; };
+  const dot = (F, x, y, cls = "pt-key", r = 6) => `<circle cx="${F.X(x).toFixed(1)}" cy="${F.Y(y).toFixed(1)}" r="${r}" class="${cls}"/>`;
+  const lab = (F, x, y, t, anchor = "start", dx = 9, dy = 4) => `<text class="t-val" text-anchor="${anchor}" x="${(F.X(x) + dx).toFixed(1)}" y="${(F.Y(y) + dy).toFixed(1)}">${t}</text>`;
+
+  function view(st) {
+    const P = state, ps = { wt: P.wt, phi: P.phi, Aw: P.Aw, dp: P.dp, k: P.k, Robs: P.Robs };
+    const pi = piBar(P.wt, P.phi);
+    let F, s, leg = "", note = "";
+    if (st === 1) {
+      F = frame({ x0: 0, x1: 6, y0: 0, y1: 50, xt: 1, yt: 10, xl: "NaCl in water, wt%", yl: "osmotic pressure, bar", aria: "Osmotic pressure against salt concentration" });
+      s = F.s + curve(F, x => piBar(x, 1), "s1-line", 0, 6, 60) + curve(F, x => piBar(x, 0.8885), "s2-line s2-dash", 0, 6, 60) + dot(F, P.wt, pi);
+      s += lab(F, P.wt, pi, `${f(pi, 1)} bar at ${f(P.wt, 2)} wt%`, P.wt > 3.6 ? "end" : "start", P.wt > 3.6 ? -10 : 10, P.wt > 3.6 ? 16 : -8);
+      leg = `<span><i></i>ideal (van 't Hoff), i = 2</span><span><i class="l2"></i>φ = 0.889, matches 27 bar at 3.5 wt%</span>`;
+      note = "Hover to read π. The ideal line overstates seawater by about 3 bar; at 3.5 wt% it is 30.4 bar against a measured 27.";
+      hover = x => { const v = F.o.x0 + (x - F.ml) / (F.W - F.ml - F.mr) * 6; return v > 0 && v < 6 ? `${v.toFixed(2)} wt%<br>ideal ${piBar(v, 1).toFixed(1)} bar<br>φ = 0.889: ${piBar(v, 0.8885).toFixed(1)} bar` : null; };
+    } else if (st === 2) {
+      F = frame({ x0: 0, x1: 100, y0: 0, y1: 250, xt: 10, yt: 50, xl: "applied pressure, Δp (bar)", yl: "water flux, L/(m²·h)", aria: "Water flux against applied pressure" });
+      const J = roFlux(ps, false);
+      s = F.s + `<path class="g-ref" d="M${F.P(pi, 0)} V${F.mt}"/>` + curve(F, x => P.Aw * Math.max(0, x - pi), "s1-line", 0, 100, 100) + dot(F, P.dp, J);
+      s += `<text class="t-val" x="${(F.X(pi) + 6).toFixed(1)}" y="${(F.mt + 14).toFixed(1)}">no flux below π = ${f(pi, 1)} bar</text>` + lab(F, P.dp, J, `${f(J, 1)} L/(m²·h) at ${P.dp} bar`, P.dp > 45 ? "end" : "start", P.dp > 45 ? -10 : 10, 18);
+      leg = `<span><i></i>J<sub>w</sub> = A<sub>w</sub>(Δp − π)</span><span><i class="dot"></i>your Δp</span>`;
+      note = "The first π bar of pressure buys nothing. At 60 bar, seawater takes nearly half of it.";
+      hover = x => { const v = F.o.x0 + (x - F.ml) / (F.W - F.ml - F.mr) * 100; return v > 0 && v < 100 ? `Δp = ${v.toFixed(0)} bar<br>NDP = ${Math.max(0, v - pi).toFixed(1)} bar<br>J<sub>w</sub> = ${(P.Aw * Math.max(0, v - pi)).toFixed(1)} L/(m²·h)` : null; };
+    } else if (st === 3) {
+      const pl = plant(P), W0 = Math.max(300, Math.round($("plot").clientWidth));
+      const top = Math.ceil(plant({ ...P, T: 10 }).A / 500) * 500;
+      F = frame({ x0: 7.5, x1: 32.5, y0: 0, y1: top, xt: 5, xticks: [10, 15, 20, 25, 30], yt: top / 5, xl: "design temperature, °C", yl: "membrane area, m²", aria: "Membrane area against temperature" });
+      s = F.s; const bw = (F.X(12.5) - F.X(7.5)) * 0.62;
+      [10, 15, 20, 25, 30].forEach(T => { const A = plant({ ...P, T }).A, sel = T === P.T; s += `<rect class="${sel ? "b1" : "f1"}" x="${(F.X(T) - bw / 2).toFixed(1)}" y="${F.Y(A).toFixed(1)}" width="${bw.toFixed(1)}" height="${(F.Y(0) - F.Y(A)).toFixed(1)}" stroke="var(--s1)" stroke-width="1"/><text class="t-val" text-anchor="middle" x="${F.X(T).toFixed(1)}" y="${(F.Y(A) - 6).toFixed(1)}">${f(A, 0)}</text>`; });
+      s += `<path class="g-ref" d="M${F.ml},${F.Y(pl.A25).toFixed(1)} H${F.W - F.mr}"/><text class="t-val" text-anchor="end" x="${(F.W - F.mr - 4).toFixed(1)}" y="${(F.Y(pl.A25) - 6).toFixed(1)}">25 °C area ${f(pl.A25, 0)} m²</text>`;
+      leg = `<span><i class="sw1"></i>area needed at each temperature</span><span>dashed: the 25 °C size</span>`;
+      note = "Size on the coldest water. The bar you chose is solid.";
+      hover = null;
+    } else if (st === 4) {
+      const c = cell(P);
+      F = frame({ x0: 20, x1: 150, y0: 80, y1: 100, xt: 20, yt: 5, xl: "applied pressure, Δp (atm)", yl: "rejection, %", aria: "Rejection against applied pressure" });
+      s = F.s + curve(F, x => 100 * c.rejAt(x).R, "s1-line", 20, 150, 100) + dot(F, P.dpa, 100 * c.R);
+      s += lab(F, P.dpa, 100 * c.R, `test: ${f(100 * c.R, 1)}% at ${P.dpa} atm`, P.dpa > 70 ? "end" : "start", P.dpa > 70 ? -10 : 10, 20);
+      leg = `<span><i></i>R with A<sub>w</sub> and B held fixed</span><span><i class="dot"></i>your test point</span>`;
+      note = "Water flux rises with pressure; salt flux does not. So rejection climbs, then levels off.";
+      hover = x => { const v = F.o.x0 + (x - F.ml) / (F.W - F.ml - F.mr) * 130; if (!(v > 20 && v < 150)) return null; const r = c.rejAt(v); return `Δp = ${v.toFixed(0)} atm<br>R = ${(100 * r.R).toFixed(1)}%<br>J<sub>v</sub> = ${(r.Jv * 3.6e6).toFixed(1)} L/(m²·h)`; };
+    } else if (P.sys === "ro") {
+      const J0 = roFlux(ps, false), J1 = roFlux(ps, true), mod = Math.exp(J1 / P.k);
+      F = frame({ x0: 0, x1: 100, y0: 0, y1: 250, xt: 10, yt: 50, xl: "applied pressure, Δp (bar)", yl: "water flux, L/(m²·h)", aria: "Water flux with and without polarization" });
+      s = F.s + curve(F, x => roFlux({ ...ps, dp: x }, false), "s1-line", 0, 100, 100) + curve(F, x => roFlux({ ...ps, dp: x }, true), "s2-line", 0, 100, 100) + dot(F, P.dp, J1) + dot(F, P.dp, J0, "pt-off", 5);
+      s += lab(F, P.dp, J1, `${f(J1, 1)} with polarization`, P.dp > 45 ? "end" : "start", P.dp > 45 ? -10 : 10, 20);
+      leg = `<span><i></i>no polarization</span><span><i class="l2s"></i>film model, k = ${P.k} L/(m²·h)</span>`;
+      note = `At Δp = ${P.dp} bar the wall is ${f((mod - 1) * 100, 0)}% above the bulk concentration, and the flux is ${f(100 * (1 - J1 / J0), 0)}% below the clean-membrane value.`;
+      hover = x => { const v = F.o.x0 + (x - F.ml) / (F.W - F.ml - F.mr) * 100; if (!(v > 0 && v < 100)) return null; const a = roFlux({ ...ps, dp: v }, false), b = roFlux({ ...ps, dp: v }, true); return `Δp = ${v.toFixed(0)} bar<br>clean ${a.toFixed(1)}<br>polarized ${b.toFixed(1)} L/(m²·h)`; };
+    } else {
+      const u = uf({ Cb: P.Cb, Cg: P.Cg, Ku: P.Ku, Lp: P.Lp }), xmax = Math.max(4, Math.ceil(u.onset * 3)), ymax = Math.max(100, Math.ceil(Math.max(P.Lp * xmax * 0.4, u.Jmax * 1.4) / 50) * 50);
+      F = frame({ x0: 0, x1: xmax, y0: 0, y1: ymax, xt: xmax <= 6 ? 1 : 2, yt: ymax / 5, xl: "applied pressure, Δp (bar)", yl: "permeate flux, L/(m²·h)", aria: "Ultrafiltration flux against pressure" });
+      s = F.s + `<path class="g-guide" d="M${F.P(0, 0)} L${F.P(xmax, P.Lp * xmax)}"/>` + curve(F, x => u.Jv(x), "s2-line", 0, xmax, 120);
+      s += `<path class="g-ref" d="M${F.ml},${F.Y(u.Jmax).toFixed(1)} H${F.W - F.mr}"/><text class="t-val" text-anchor="end" x="${(F.W - F.mr - 4).toFixed(1)}" y="${(F.Y(u.Jmax) - 7).toFixed(1)}">k ln(c<tspan dy="2" font-size="9">g</tspan>/c<tspan dy="2" font-size="9">b</tspan>) = ${f(u.Jmax, 0)} L/(m²·h)</text>` + dot(F, u.onset, u.Jmax);
+      leg = `<span><i class="l2s"></i>flux with gel layer</span><span>dotted: clean membrane, L<sub>p</sub>Δp</span>`;
+      note = `The flux stops following pressure at ${f(u.onset, 2)} bar. Past that, more pressure builds gel and adds no flux. Raise k, or lower c<sub>b</sub>.`;
+      hover = x => { const v = F.o.x0 + (x - F.ml) / (F.W - F.ml - F.mr) * xmax; if (!(v > 0 && v < xmax)) return null; return `Δp = ${v.toFixed(2)} bar<br>J<sub>v</sub> = ${u.Jv(v).toFixed(1)} L/(m²·h)<br>wall ${Math.min(u.cw(v), P.Cg).toFixed(0)} g/L`; };
+    }
+    $("plot").innerHTML = s + `</svg>`; $("legend").innerHTML = leg; $("note").innerHTML = (note ? note + " " : "") + (hover ? "Hover to read the curve." : "");
+    geoF = F;
+  }
+  let geoF = null;
+
+  function panels() {
+    const st = state.step, P = state, E = t => `<div class="eq">${t}</div>`;
+    const pi = piBar(P.wt, P.phi), c = cell(P), pl = plant(P), ps = { wt: P.wt, phi: P.phi, Aw: P.Aw, dp: P.dp, k: P.k, Robs: P.Robs };
+    const J = roFlux(ps, false), Fp = J * P.area, gL = P.wt / 100 * RHO * 1000, mol = gL / MW, u = uf({ Cb: P.Cb, Cg: P.Cg, Ku: P.Ku, Lp: P.Lp });
+    const T = [
+      `<h3>1. Osmotic pressure</h3><p>Count the ions, not the molecules: NaCl gives two.</p>
+       ${E(`NaCl per litre = ${f(P.wt / 100, 4)}×${RHO * 1000} = ${f(gL, 1)} g`)}${E(`C = ${f(gL, 1)}/58.44 = ${f(mol, 4)} mol/L`)}
+       ${E(`π = iCRT = 2×${f(mol, 3)}×0.08314×298 = <b>${f(piBar(P.wt, 1), 1)}</b> bar (ideal)`)}${E(`with φ = ${f(P.phi, 3)}: <b>${f(pi, 1)}</b> bar`)}
+       <p class="note">Measured seawater is near 27 bar. The ideal value is high because the solution is not ideal. Getting i wrong is the most common error in RO sizing.</p>`,
+      `<h3>2. Flux and production rate (Example 8.3)</h3><p>Only the pressure above π does work.</p>
+       ${E(`NDP = Δp − π = ${P.dp} − ${f(pi, 1)} = <b>${f(Math.max(0, P.dp - pi), 1)}</b> bar`)}${E(`J<sub>w</sub> = A<sub>w</sub>·NDP = ${f(P.Aw, 1)}×${f(Math.max(0, P.dp - pi), 1)} = <b>${f(J, 1)}</b> L/(m²·h)`)}
+       ${E(`F<sub>p</sub> = J<sub>w</sub>A = ${f(J, 1)}×${P.area} = <b>${f(Fp, 0)}</b> L/h = ${f(Fp * 24 / 1000, 1)} m³/day`)}
+       <p class="note">${f(100 * pi / P.dp, 0)}% of the applied pressure goes to the osmotic term. Nothing here yet allows for polarization (step 5).</p>`,
+      `<h3>3. Area and temperature (Example 8.4)</h3><p>Flux first at 25 °C, then correct the area for the cold water.</p>
+       ${E(`J<sub>w</sub> = A<sub>w</sub>(Δp − Δπ) = ${P.Awd}×(${P.dpd} − ${P.dpid}) = ${f(pl.Jw, 0)} L/(m²·day)`)}${E(`A<sub>25</sub> = ${P.Q.toLocaleString("en-US")}/${f(pl.Jw, 0)} = ${f(pl.A25, 0)} m²`)}
+       ${E(`A = A<sub>25</sub>×${AT[P.T].toFixed(2)} = <b>${f(pl.A, 0)}</b> m² at ${P.T} °C`)}
+       <p class="note">${P.T < 25 ? `The ${P.T} °C plant needs ${f(pl.extra * 100, 0)}% more area than the 25 °C plant. A plant sized at 25 °C would be ${f(pl.under * 100, 0)}% too small.` : P.T === 25 ? "At 25 °C there is no correction." : `At ${P.T} °C the plant needs ${f(-pl.extra * 100, 0)}% less area. Do not size on the warm season.`}</p>`,
+      `<h3>4. Rejection and permeability (Example 8.5)</h3><p>Salt flux does not depend on pressure. Water flux does.</p>
+       ${E(`R = 1 − c<sub>p</sub>/c<sub>f</sub> = 1 − ${P.cp}/${P.cf} = <b>${f(c.R, 3)}</b>`)}${E(`π<sub>f</sub> = ${f(c.pif, 2)} atm, π<sub>p</sub> = ${f(c.pip, 2)} atm, Δπ = ${f(c.dpi, 2)}`)}
+       ${E(`A<sub>w</sub> = J<sub>w</sub>/(Δp − Δπ) = ${sci(c.Jw)}/(${P.dpa} − ${f(c.dpi, 2)}) = <b>${sci(c.Aw)}</b> kg/(m²·s·atm)`)}
+       <p class="note">Salt is ${f(c.saltFrac * 100, 2)}% of the permeate mass, so J<sub>w</sub> can be taken from the total flow. Δπ takes ${f(c.frac * 100, 0)}% of the pressure. The slide says 4% for the salt; it is 0.04%.</p>`,
+      P.sys === "ro" ? `<h3>5. Polarization (film model)</h3><p>Rejected salt piles up at the wall, so the wall sees more than the bulk.</p>
+       ${E(`J<sub>w</sub> = A<sub>w</sub>[Δp − π<sub>b</sub>R<sub>obs</sub>e<sup>J/k</sup>]`)}${E(`clean: <b>${f(roFlux(ps, false), 1)}</b> L/(m²·h)`)}${E(`polarized, k = ${P.k}: <b>${f(roFlux(ps, true), 1)}</b> L/(m²·h)`)}
+       ${E(`modulus e<sup>J/k</sup> = ${f(Math.exp(roFlux(ps, true) / P.k), 2)}, wall π = ${f(pi * P.Robs * Math.exp(roFlux(ps, true) / P.k), 1)} bar`)}
+       <p class="note">k is not given on the slides for seawater; ${P.k} is illustrative. The trend is the point: raise k with velocity, spacers or lower recovery per pass, and the loss shrinks.</p>`
+      : `<h3>5. The gel layer (protein UF)</h3><p>When the wall reaches the solubility limit, the flux is fixed by k and the bulk concentration alone.</p>
+       ${E(`J<sub>v</sub> = k ln(c<sub>g</sub>/c<sub>b</sub>) = ${P.Ku}×ln(${P.Cg}/${P.Cb}) = <b>${f(u.Jmax, 1)}</b> L/(m²·h)`)}${E(`plateau starts at Δp = J/L<sub>p</sub> = ${f(u.onset, 2)} bar`)}
+       <p class="note">Doubling the pressure changes nothing. Doubling k by raising the velocity doubles the limit. Defaults: 3.5% protein, a 12.5 mm tube at 2 m/s. These are illustrative numbers, not from the slides.</p>`];
+    $("explain").innerHTML = T[st - 1];
+    const r = [];
+    if (st === 1) r.push(["NaCl, g/L", f(gL, 1)], ["Molar concentration, mol/L", f(mol, 4)], ["π ideal, bar", f(piBar(P.wt, 1), 2)], ["π used, bar", f(pi, 2)]);
+    if (st === 2) r.push(["π used, bar", f(pi, 2)], ["NDP, bar", f(Math.max(0, P.dp - pi), 2)], ["J<sub>w</sub>, L/(m²·h)", f(J, 2)], ["F<sub>p</sub>, L/h", f(Fp, 0)], ["F<sub>p</sub>, m³/day", f(Fp * 24 / 1000, 2)]);
+    if (st === 3) r.push(["J<sub>w</sub>, L/(m²·day)", f(pl.Jw, 1)], ["A<sub>25</sub>, m²", f(pl.A25, 0)], ["A<sub>T</sub>/A<sub>25</sub>", AT[P.T].toFixed(2)], ["Area at " + P.T + " °C, m²", f(pl.A, 0)]);
+    if (st === 4) r.push(["Rejection R", f(c.R, 4)], ["J<sub>w</sub>, kg/(m²·s)", sci(c.Jw)], ["π<sub>f</sub>, π<sub>p</sub>, atm", f(c.pif, 2) + ", " + f(c.pip, 2)], ["A<sub>w</sub>, kg/(m²·s·atm)", sci(c.Aw)], ["Salt flux J<sub>s</sub>, kg/(m²·s)", sci(c.Js)], ["Salt permeability B, m/s", sci(c.B)]);
+    if (st === 5 && P.sys === "ro") { const a = roFlux(ps, false), b = roFlux(ps, true); r.push(["Clean J<sub>w</sub>, L/(m²·h)", f(a, 1)], ["Polarized J<sub>w</sub>, L/(m²·h)", f(b, 1)], ["Modulus e<sup>J/k</sup>", f(Math.exp(b / P.k), 3)], ["Flux lost", f(100 * (1 - b / a), 1) + " %"], ["F<sub>p</sub>, L/h", f(b * P.area, 0)]); }
+    if (st === 5 && P.sys === "uf") r.push(["Limiting J<sub>v</sub>, L/(m²·h)", f(u.Jmax, 1)], ["Plateau starts, bar", f(u.onset, 2)], ["k ln(c<sub>g</sub>/c<sub>b</sub>)", f(u.Jmax, 1)]);
+    $("kv").innerHTML = r.map(([a, b], i) => `<dt>${a}</dt><dd class="${i === r.length - 1 ? "big" : ""}">${b}</dd>`).join("");
+  }
+
+  function render() {
+    [...$("chips").querySelectorAll("button")].forEach(b => { const k = +b.dataset.step; b.classList.toggle("on", k === state.step); b.classList.toggle("done", k < state.step); b.setAttribute("aria-current", k === state.step ? "step" : "false"); });
+    $("back").disabled = state.step === 1; $("next").disabled = state.step === 5;
+    const st = state.step; $("gSea").hidden = !(st <= 2 || (st === 5 && state.sys === "ro")); $("gPlant").hidden = st !== 3; $("gCell").hidden = st !== 4; $("gPol").hidden = st !== 5;
+    $("polRO").hidden = state.sys !== "ro"; $("polUF").hidden = state.sys !== "uf";
+    [...$("sys").children].forEach(b => b.classList.toggle("on", b.dataset.s === state.sys));
+    view(st); panels();
+  }
+  const tip = $("tip");
+  $("plot").addEventListener("pointermove", e => {
+    if (!hover || !geoF) return; const sv = $("plot").querySelector("svg"), bb = sv.getBoundingClientRect(), x = (e.clientX - bb.left) * geoF.W / bb.width, h = hover(x);
+    if (!h) { tip.hidden = true; return; } const sr = $("plot").parentElement.getBoundingClientRect(); tip.hidden = false; tip.innerHTML = h;
+    tip.style.left = Math.min(e.clientX - sr.left + 12, sr.width - tip.offsetWidth - 6) + "px"; tip.style.top = (e.clientY - sr.top - 52) + "px";
+  });
+  $("plot").addEventListener("pointerleave", () => { tip.hidden = true; });
+  window.addEventListener("resize", () => render());
+  render();
+})();
+</script>
+</body>
+</html>

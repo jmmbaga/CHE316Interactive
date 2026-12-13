@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Seawater RO Plant Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: bed schematic on the left (sticky), instruments on the right, plots underneath. */
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --cell:#f7f9fb; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --grid:#e1e6ec;
+  --navy:#1c3f6e; --gold:#a87c00; --chip:#e8edf3; --steel:#44546a;
+  --water:#2a6fd0; --salt:#d9531e; --gas:#d9531e; --load:#d9531e; --membrane:#d9dfe7; --membrane-edge:#5b6a80; --used:#2a6fd0; --used-bg:rgba(42,111,208,.20); --unused-bg:rgba(217,83,30,.22); --tank:rgba(42,111,208,.28);
+  --ok:#18803a; --warn:#a56d00; --bad:#c4302b; --flood:#c4302b;
+  --ok-bg:rgba(24,128,58,.13); --warn-bg:rgba(176,120,0,.17); --bad-bg:rgba(196,48,43,.15); --info-bg:rgba(42,111,208,.13);
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0f151c; --panel:#161e28; --cell:#1b2531; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#263241;
+    --navy:#9cc2f3; --gold:#e6b93e; --chip:#202b38; --steel:#8fa1b6;
+    --water:#6aa8ff; --salt:#ff9a66; --gas:#ff9a66; --load:#f07a45; --membrane:#2f3b4b; --membrane-edge:#9fb0c4; --used:#6aa8ff; --used-bg:rgba(106,168,255,.22); --unused-bg:rgba(240,122,69,.26); --tank:rgba(106,168,255,.30);
+    --ok:#5ccf80; --warn:#e2ad3b; --bad:#ff8176; --flood:#ff8176;
+    --ok-bg:rgba(92,207,128,.15); --warn-bg:rgba(226,173,59,.18); --bad-bg:rgba(255,129,118,.18); --info-bg:rgba(106,168,255,.16);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0f151c; --panel:#161e28; --cell:#1b2531; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#263241;
+  --navy:#9cc2f3; --gold:#e6b93e; --chip:#202b38; --steel:#8fa1b6;
+  --water:#6aa8ff; --salt:#ff9a66; --gas:#ff9a66; --load:#f07a45; --membrane:#2f3b4b; --membrane-edge:#9fb0c4; --used:#6aa8ff; --used-bg:rgba(106,168,255,.22); --unused-bg:rgba(240,122,69,.26); --tank:rgba(106,168,255,.30);
+  --ok:#5ccf80; --warn:#e2ad3b; --bad:#ff8176; --flood:#ff8176;
+  --ok-bg:rgba(92,207,128,.15); --warn-bg:rgba(226,173,59,.18); --bad-bg:rgba(255,129,118,.18); --info-bg:rgba(106,168,255,.16);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;
+  padding-block:18px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);width:100%}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:0;text-wrap:balance;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:75ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--navy);border-radius:5px;overflow:hidden}
+.seg button{font:inherit;font-weight:500;border:0;background:transparent;color:var(--navy);padding:7px 16px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel)}
+.btn{font:inherit;font-size:13.5px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:6px 11px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.btn[aria-pressed="true"]{border-color:var(--navy)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted)}
+.app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(330px,0.9fr);gap:16px;align-items:start}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px;min-width:0}
+@media (min-width:901px){.stage.sticky{position:sticky;top:calc(10px + env(safe-area-inset-top,0px))}}
+#col{display:block;width:100%;height:auto;max-height:calc(100vh - 90px);font-family:var(--sans)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:6px 6px 0;font-size:12.5px;color:var(--ink)}.legend span{display:inline-flex;align-items:center;gap:6px}.legend svg{width:34px;height:16px;flex:none}
+.cap{margin:4px 6px 2px;font-size:12.5px;color:var(--muted)}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.group{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px 14px;min-width:0}
+.group h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px}
+/* regime */
+.chip{display:inline-block;font-weight:600;font-size:14px;padding:3px 10px;border-radius:4px;border:1.5px solid currentColor}
+.chip.ok{color:var(--ok);background:var(--ok-bg)} .chip.warn{color:var(--warn);background:var(--warn-bg)}
+.chip.bad{color:var(--bad);background:var(--bad-bg)} .chip.info{color:var(--navy);background:var(--info-bg)}
+.rhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}
+.rhead .pct{font-family:var(--mono);font-size:14px;color:var(--muted)}
+.strip{position:relative;display:flex;height:16px;border-radius:3px;overflow:hidden;border:1px solid var(--rule);margin:2px 0 14px}
+.strip i{display:block;height:100%}
+.strip .p{position:absolute;top:-3px;width:3px;height:20px;background:var(--ink);transform:translateX(-1.5px);border-radius:1px}
+.ticks{position:relative;height:14px;margin:-12px 0 8px;font-size:11px;color:var(--muted);font-family:var(--mono)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+#rtext{margin:0;font-size:14px}
+#rtext2{margin:6px 0 0;font-size:13px;color:var(--muted)}
+/* sliders */
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:10px;align-items:baseline}
+.sl label{font-size:14px}
+.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:4px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.sep{border:0;border-top:1px solid var(--rule);margin:8px 0}
+/* numbers */
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}
+dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px;font-variant-numeric:tabular-nums}
+dl.nums dd.bad{color:var(--flood);font-weight:600} dl.nums dd.good{color:var(--ok);font-weight:600}
+.tag{font-family:var(--sans);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border:1px solid var(--rule);border-radius:3px;padding:0 4px;margin-left:6px;white-space:nowrap}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+/* plots */
+.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.charts .wide{grid-column:1/-1}
+@media (max-width:1100px){.charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}}
+.charts h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:4px 8px 2px}
+.charts svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+#notes ul{margin:6px 0 0;padding-left:20px} #notes li{margin:3px 0}
+#notes p{margin:0 0 6px}
+.warnbox{border-left:4px solid var(--gold);padding-left:12px}
+/* svg classes */
+.wallfill{fill:var(--cell)} .wall{fill:none;stroke:var(--steel);stroke-width:2.5}
+.equip{fill:var(--cell);stroke:var(--steel);stroke-width:2} .pipeln{stroke:var(--steel);stroke-width:2.4;fill:none}
+.pipe{fill:var(--cell);stroke:var(--steel);stroke-width:2}
+.screen{stroke:var(--steel);stroke-width:3;fill:none} .screenh{stroke:var(--cell);stroke-width:3.2;stroke-dasharray:5 5;fill:none}
+.dist{stroke:var(--steel);stroke-width:3;fill:none} .dist-h{fill:var(--steel)}
+.gdot{fill:var(--gas)} .flash{fill:none;stroke:var(--gas);stroke-width:1.5}
+.lbl{font-size:12px;fill:var(--ink)} .lbl.sm{font-size:11px;fill:var(--muted)} .lbl.b{font-weight:600}
+.lead{stroke:var(--muted);stroke-width:1;fill:none}
+.dim{stroke:var(--navy);stroke-width:1.4;fill:none} .dimt{font-size:12px;font-weight:600;fill:var(--navy)}
+.dim.used{stroke:var(--used)} .dim.unused{stroke:var(--load)} .dimt.used{fill:var(--used)} .dimt.unused{fill:var(--load)}
+.bpline{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:5 4;fill:none}
+.arrow{stroke:var(--steel);stroke-width:2;fill:none} .arrowhead{fill:var(--steel)}
+.gauge{fill:var(--cell);stroke:var(--steel);stroke-width:1.6} .gbar{fill:var(--load)} .gtxt{font-family:var(--mono);font-size:12.5px;fill:var(--ink)}
+.lamp{stroke:var(--steel);stroke-width:1.5}
+.axis{stroke:var(--muted);stroke-width:1;fill:none} .gridl{stroke:var(--grid);stroke-width:1;fill:none}
+.ct{font-size:10.5px;fill:var(--muted)} .ct.b{fill:var(--ink)} .cl{font-size:11.5px;fill:var(--ink)} .cv{font-size:11.5px;font-weight:600;fill:var(--ink)}
+.curve1{stroke:var(--navy);stroke-width:2.4;fill:none;stroke-linejoin:round} .ghost{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4;fill:none}
+.ideal{stroke:var(--gold);stroke-width:1.6;stroke-dasharray:2 4;fill:none}
+.aused{fill:var(--used-bg)} .aunused{fill:var(--unused-bg)}
+.ref{stroke:var(--muted);stroke-width:1;stroke-dasharray:5 4;fill:none}
+.cursor{stroke:var(--ink);stroke-width:1.4;fill:none} .cdot{fill:var(--ink)} .bdot{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+.zonefill{fill:var(--unused-bg)}
+.regseg{fill:none}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+@media (max-width:900px){#col{max-height:68vh}}
+.seg.sm button{padding:5px 11px;font-size:13px}
+.ptime{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-top:6px}
+.ptime output{font-family:var(--mono);font-size:13.5px;min-width:7ch;text-align:right}
+.ptime input{width:100%;accent-color:var(--navy)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
+.row2{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+@media (max-width:620px){
+  #col .lbl{font-size:19px} #col .lbl.sm{font-size:16px} #col .zsub{display:none} #col .dimt{font-size:18px} #col .gtxt{font-size:15px}
+  .legend{font-size:12px}
+}
+
+.checks{display:flex;flex-direction:column;gap:6px;margin-top:10px;border-top:1px solid var(--rule);padding-top:10px}
+.checks .chk{align-items:flex-start;line-height:1.3}.checks input{margin-top:2px}
+.sl input:disabled{opacity:.4}.sl.dis label,.sl.dis output{opacity:.5}
+.membr{fill:url(#memb);stroke:var(--membrane-edge);stroke-width:1}
+.chan{fill:var(--cell)} .tank{fill:var(--tank);stroke:var(--steel);stroke-width:2}
+.wdot{fill:var(--water)} .sdot{fill:var(--salt)} .flx{stroke:var(--water);stroke-width:2.2;fill:none}
+.bl{fill:var(--salt);opacity:.34} .gtxtb{font-family:var(--mono);font-size:12.5px;fill:var(--ink)}
+.pump{fill:var(--cell);stroke:var(--steel);stroke-width:2.2}
+.curve2{stroke:var(--load);stroke-width:2.4;fill:none;stroke-linejoin:round}
+.curve3{stroke:var(--used);stroke-width:2.4;fill:none;stroke-linejoin:round}
+.dpline{stroke:var(--navy);stroke-width:2;fill:none}
+@media (max-width:620px){
+  #plant .lbl{font-size:24px} #plant .lbl.sm{font-size:20px} #plant .gtxtb{font-size:17px}
+}
+
+#plant .lbl{paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">CHE 316 · Module 8 · Membrane Separation</div>
+    <h1>Seawater RO Plant Explorer</h1>
+    <p>Run one reverse-osmosis pressure vessel and watch water cross the membrane while the salt stays behind. Change the pressure, the feed salinity and temperature, the cross-flow and the membrane, and see how the flux, the recovery, the permeate quality and the energy respond. It opens on the numbers of Example 8.3.</p>
+  </header>
+
+  <div class="bar" role="group" aria-label="Playback">
+    <button type="button" class="btn" id="b-play" aria-pressed="true">Pause</button>
+    <div class="seg sm" role="group" aria-label="Speed">
+      <button type="button" data-sp="0.5" aria-pressed="false">0.5×</button>
+      <button type="button" data-sp="1" aria-pressed="true">1×</button>
+      <button type="button" data-sp="2" aria-pressed="false">2×</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="c-lbl" checked> Show labels</label>
+  </div>
+
+  <div class="app">
+    <section class="stage sticky" aria-label="RO plant schematic">
+      <svg id="plant" viewBox="0 96 660 440" role="img" aria-labelledby="plantt">
+        <title id="plantt">Animated schematic of a seawater reverse-osmosis pressure vessel: feed, high-pressure pump, membrane module, concentrate with energy recovery, and permeate</title>
+        <defs>
+          <pattern id="memb" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="var(--membrane)"/><path d="M0 8 L8 0" stroke="var(--membrane-edge)" stroke-width="1.2"/></pattern>
+          <linearGradient id="feedg" x1="0" y1="0" x2="1" y2="0"></linearGradient>
+          <marker id="ah" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0 L8 4 L0 8z" class="arrowhead"/></marker>
+          <marker id="ahw" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="var(--water)"/></marker>
+          <clipPath id="chclip"><rect x="132" y="170" width="392" height="84"/></clipPath>
+        </defs>
+        <g id="s-static"></g>
+        <g id="s-dots"></g>
+        <g id="s-over"></g>
+        <g id="s-labels"></g>
+      </svg>
+      <div class="legend" aria-label="Legend">
+        <span><svg viewBox="0 0 34 16" aria-hidden="true"><circle cx="11" cy="8" r="2.8" fill="var(--water)"/></svg>Water molecule</span>
+        <span><svg viewBox="0 0 34 16" aria-hidden="true"><circle cx="11" cy="8" r="3.8" fill="var(--salt)"/></svg>Dissolved salt (not to scale, far fewer in real seawater)</span>
+        <span><svg viewBox="0 0 34 16" aria-hidden="true"><rect x="2" y="3" width="30" height="10" fill="var(--salt)" opacity=".35"/></svg>Salt piled up at the wall (polarization)</span>
+      </div>
+      <p class="cap" id="plantcap"></p>
+    </section>
+
+    <div class="panel">
+      <section class="group" id="regime" aria-label="State of the plant">
+        <h2>State of the plant</h2>
+        <div class="rhead"><span class="chip ok" id="rchip" aria-live="polite">Making water</span><span class="pct" id="rpct"></span></div>
+        <div class="strip" id="rstrip" aria-hidden="true"></div>
+        <p id="rtext"></p>
+        <div class="rhead" style="margin-top:10px"><span class="chip info" id="dchip">Recovery</span></div>
+        <p id="rtext2"></p>
+      </section>
+
+      <section class="group" id="ctrl" aria-label="Inputs">
+        <h2>Inputs</h2>
+        <div class="presets" id="presets"></div>
+        <div id="sliders"></div>
+        <div class="checks">
+          <label class="chk"><input type="checkbox" id="c-meas"> Measured seawater osmotic pressure (27 bar at 3.5 wt%). Off: van 't Hoff</label>
+          <label class="chk"><input type="checkbox" id="c-hold"> Hold the feed salinity constant along the module (Example 8.3)</label>
+          <label class="chk"><input type="checkbox" id="c-pip"> Neglect the permeate osmotic pressure (Example 8.3)</label>
+          <label class="chk"><input type="checkbox" id="c-pol"> No polarization (k = ∞, Example 8.3)</label>
+        </div>
+      </section>
+
+      <section class="group" aria-label="Live numbers">
+        <h2>Live numbers</h2>
+        <dl class="nums" id="nums"></dl>
+      </section>
+    </div>
+  </div>
+
+  <div class="charts">
+    <section class="stage wide"><h2>Pressure balance along the module</h2><svg id="ch-bal" viewBox="0 0 1000 320" role="img" aria-label="Applied pressure and osmotic pressures against position along the membrane"></svg></section>
+    <section class="stage"><h2>Water flux against applied pressure</h2><svg id="ch-flux" viewBox="0 0 360 320" role="img" aria-label="Average water flux against applied pressure"></svg></section>
+    <section class="stage"><h2>Permeate salinity against applied pressure</h2><svg id="ch-tds" viewBox="0 0 360 320" role="img" aria-label="Permeate salinity against applied pressure"></svg></section>
+    <section class="stage"><h2>The osmotic limit on recovery</h2><svg id="ch-lim" viewBox="0 0 360 320" role="img" aria-label="Osmotic pressure of the concentrate against recovery"></svg></section>
+  </div>
+
+  <section class="group warnbox" id="notes">
+    <h2>What is calculated and what is illustrative</h2>
+    <p><strong>From Module 8.</strong> Osmotic pressure by van 't Hoff, π = i C R T with i = 2 (Example 8.3, 30.4 bar at 3.5 wt% and 25 °C, scaled to the measured 27 bar when that box is ticked); net driving pressure NDP = Δp − Δπ and J<sub>w</sub> = A<sub>w</sub> NDP; the temperature correction on area A<sub>T</sub>/A<sub>25</sub> of Example 8.4, applied here as a permeability A<sub>w</sub>(T) = A<sub>w</sub>(25 °C) / (A<sub>T</sub>/A<sub>25</sub>), interpolated between the table values; the film model (c<sub>w</sub> − c<sub>p</sub>)/(c<sub>b</sub> − c<sub>p</sub>) = exp(J<sub>v</sub>/k); true and observed rejection; and the solute flux J<sub>s</sub> = B (c<sub>w</sub> − c<sub>p</sub>), which does not depend on pressure.</p>
+    <p><strong>How the model is built.</strong> The vessel is marched along its membrane area with a water balance and a salt balance. At each step the flux comes from J = A<sub>w</sub>[Δp − (π(c<sub>w</sub>) − π(c<sub>p</sub>))], where c<sub>w</sub> and c<sub>p</sub> follow from the film model and the solute balance J c<sub>p</sub> = B (c<sub>w</sub> − c<sub>p</sub>). With the Example 8.3 boxes ticked it returns J<sub>w</sub> = 66 L m<sup>−2</sup> h<sup>−1</sup> and 1980 L/h exactly.</p>
+    <ul>
+      <li>Polarization: the app solves the film model together with the solute balance. The slide equation J<sub>w</sub> = A<sub>w</sub>[Δp − π<sub>b</sub> e<sup>J/k</sup> R<sub>obs</sub>] holds R<sub>obs</sub> fixed at 0.995. At k = 200 L m<sup>−2</sup> h<sup>−1</sup> the app gives 50.6 where the slide gives 50.8, and at k = 30 it is within 1.5%.</li>
+      <li>The value of k is an input. A spacer-filled spiral-wound element might sit near 200 L m<sup>−2</sup> h<sup>−1</sup>, but that figure is illustrative, not from a data sheet.</li>
+      <li>Membrane salt passage: B is set so that the true rejection is the chosen value at the Example 8.3 flux of 66 L m<sup>−2</sup> h<sup>−1</sup>. B is held constant, so rejection rises with flux and so with pressure. In reality B also rises with temperature; the app does not include that.</li>
+      <li>Osmotic pressure of the brine is taken as proportional to concentration (π = φ i C R T with constant φ). That is a simplification and it is least accurate at the concentrated end of the module.</li>
+      <li>Temperature: π follows R T with T taken as the Celsius value plus 273 K, as in the example. The permeability follows the Example 8.4 table.</li>
+      <li>The vessel has no pressure drop along the channel and the feed flow is spread evenly across the membrane. The flow, density of dots and speed in the drawing are for show: dot counts are not to scale and the crossing positions follow the calculated flux profile.</li>
+      <li>Energy: the hydraulic energy per m³ of permeate is Δp [1 − η (1 − R)] / (36 R) in kWh/m³, with R the recovery and η the fraction of the concentrate's pressure energy recovered. Pump and motor losses are not included, so a real plant uses more.</li>
+      <li>With the polarization box ticked off and the salinity held constant, Δp above the osmotic pressure plus the pressure needed to pass all the feed ends with the feed flow used up. The app then limits the flux to what the feed flow can supply.</li>
+    </ul>
+    <p style="margin-top:8px;color:var(--muted);font-size:13px">Sources: CHE 316 Module 8 notes and slides, Examples 8.3 to 8.5.</p>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* Seawater RO plant model, built on the equations of Module 8 (Part III).
+   Units: pressure bar, flux and k in L/(m2 h), area m2, flows L/h, concentrations mol/L of NaCl.
+   Per element of membrane, with local bulk concentration cb:
+     film model:     (cw - cp) = (cb - cp) exp(J/k)                       (k = infinity: cw = cb)
+     solute flux:    J cp = B (cw - cp)                                    (does not depend on pressure)
+     water flux:     J = Aw_T [ dp - (pi(cw) - pi(cp)) ]                   (pi = phi i C R T, i = 2)
+   Eliminating cp and cw gives closed forms, so J is found by a one-dimensional root search.
+   The module is marched along the area with a mass balance on the water and on the salt. */
+const Core = (() => {
+  const RG = 0.08314, MW = 58.44, I = 2, JREF = 66;
+  const AT = [[10, 1.58], [15, 1.34], [20, 1.15], [25, 1.00], [30, 0.84]];       // A_T / A_25, Example 8.4 table
+  const areaRatio = T => {
+    if (T <= AT[0][0]) return AT[0][1];
+    for (let i = 1; i < AT.length; i++) if (T <= AT[i][0]) { const [t0, r0] = AT[i - 1], [t1, r1] = AT[i]; return r0 + (r1 - r0) * (T - t0) / (t1 - t0); }
+    return AT[AT.length - 1][1];
+  };
+  const rho = w => 0.997 + 0.007714 * w;                                           // kg/L, 1.024 at 3.5 wt%
+  const concOf = w => w / 100 * rho(w) * 1000 / MW;                                // mol/L
+  const wtOf = c => { let w = c * MW / 10 / 1.02; for (let k = 0; k < 40; k++) w = c * MW / (10 * rho(w)); return w; };
+  const PI_VH_EX = I * concOf(3.5) * RG * 298;                                     // 30.39 bar, Example 8.3
+  const PHI = 27 / PI_VH_EX;                                                       // scales van 't Hoff to the measured 27 bar
+  const DEF = { dp: 60, T: 25, w: 3.5, A: 30, Qf: 3.96, Aw: 2.0, k: 200, noPol: true, Rej: 99.5, erd: 0, meas: true, hold: true, noPip: true };
+
+  function props(S) {
+    const TK = S.T + 273, phi = S.meas ? PHI : 1;
+    return {
+      pi: c => phi * I * c * RG * TK,
+      Aw: S.Aw / areaRatio(S.T),
+      B: JREF * (1 - S.Rej / 100) / (S.Rej / 100),
+      k: S.k, noPol: S.noPol, noPip: S.noPip
+    };
+  }
+  /* one element of membrane at bulk concentration cb */
+  function element(cb, dp, p) {
+    const E = J => p.noPol ? 1 : Math.exp(J / p.k);
+    const cpOf = J => { const e = E(J); return cb * e / (e + J / p.B); };
+    const cwOf = J => cpOf(J) * (J + p.B) / p.B;
+    const f = J => J - p.Aw * (dp - (p.pi(cwOf(J)) - (p.noPip ? 0 : p.pi(cpOf(J)))));
+    let J = 0;
+    if (f(0) < 0) {
+      let lo = 0, hi = p.Aw * dp;
+      for (let i = 0; i < 60; i++) { const m = 0.5 * (lo + hi); if (f(m) < 0) lo = m; else hi = m; }
+      J = 0.5 * (lo + hi);
+    }
+    const cp = cpOf(J), cw = cwOf(J);
+    return { J, cp, cw, mod: cb > 0 ? cw / cb : 1 };
+  }
+
+  function model(S, N) {
+    N = N || 120;
+    const p = props(S), cf = concOf(S.w), Q0 = S.Qf * 1000, dA = S.A / N;
+    let Q = Q0, Sa = Q0 * cf;
+    const a = [], J = [], cb = [], cw = [], cp = [], mod = [], Qs = [], piw = [], pib = [], pip = [];
+    let perm = 0, saltp = 0;
+    const cbOf = (Q, Sa) => S.hold ? cf : (Q > 1e-9 ? Sa / Q : cf);
+    const push = (x, b, e, q) => {
+      a.push(x); J.push(e.J); cb.push(b); cw.push(e.cw); cp.push(e.cp); mod.push(e.mod); Qs.push(q);
+      piw.push(p.pi(e.cw)); pib.push(p.pi(b)); pip.push(p.pi(e.cp));
+    };
+    let last = null;
+    for (let i = 0; i < N; i++) {
+      const b0 = cbOf(Q, Sa), e0 = element(b0, S.dp, p);
+      push(i * dA, b0, e0, Q);
+      let dQ = e0.J * dA, dS = e0.J * e0.cp * dA;
+      const Qm = Q - 0.5 * dQ, Sm = Sa - 0.5 * dS;
+      const em = element(cbOf(Qm, Sm), S.dp, p);
+      dQ = em.J * dA; dS = em.J * em.cp * dA;
+      if (dQ > Q * 0.9) { const s = Q * 0.9 / dQ; dQ *= s; dS *= s; }
+      Q -= dQ; Sa -= dS; perm += dQ; saltp += dS; last = em;
+    }
+    const bN = cbOf(Q, Sa), eN = element(bN, S.dp, p);
+    push(S.A, bN, eN, Q);
+    const Fp = perm, rec = Fp / Q0, Qc = Q0 - Fp;
+    const cpAvg = Fp > 1e-6 ? saltp / Fp : NaN, ccConc = Qc > 1e-9 ? (Q0 * cf - saltp) / Qc : NaN;
+    const piF = p.pi(cf), piC = p.pi(ccConc);
+    const ndpIn = S.dp - (piw[0] - (S.noPip ? 0 : pip[0])), ndpOut = S.dp - (piw[N] - (S.noPip ? 0 : pip[N]));
+    const Rmax = Math.max(0, 1 - piF / S.dp);
+    const erdE = S.dp / 36 * (1 - S.erd / 100 * (1 - rec)) / Math.max(rec, 1e-9);
+    // length-weighted cumulative water flux, for the animation
+    const cum = [0]; for (let i = 0; i < N; i++) cum.push(cum[i] + 0.5 * (J[i] + J[i + 1]));
+    return {
+      p, cf, Q0, a, J, cb, cw, cp, mod, Qs, piw, pib, pip, cum, N,
+      Fp, rec, Qc, Javg: Fp / S.A, FpDay: Fp * 24 / 1000, cpAvg, wp: wtOf(cpAvg), tdsp: cpAvg * MW * 1000, Rsys: 1 - cpAvg / cf,
+      ccConc, wc: wtOf(ccConc), piF, piC, ndpIn, ndpOut, Rmax, erdE, noErdE: S.dp / 36 / Math.max(rec, 1e-9),
+      Jin: J[0], Jout: J[N], modIn: mod[0], modOut: mod[N], cwOut: cw[N], B: p.B, Aw: p.Aw,
+      trueRIn: 1 - cp[0] / cw[0], saltFrac: Q0 * cf > 0 ? saltp / (Q0 * cf) : 0,
+      balance: (Q0 * cf - saltp - Qc * ccConc) / (Q0 * cf)
+    };
+  }
+  /* sweeps for the charts */
+  const sweepDp = (S, xs, over) => xs.map(x => { const m = model({ ...S, ...(over || {}), dp: x }, 60); return { x, Jav: m.Javg, Rsys: m.Rsys, tds: m.tdsp, rec: m.rec }; });
+  const piOf = (S, c) => props(S).pi(c);
+  return { DEF, model, element, props, concOf, wtOf, areaRatio, rho, sweepDp, piOf, PHI, PI_VH_EX, MW, RG, JREF };
+})();
+
+
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const fx = (n, d) => (isFinite(n) ? n.toFixed(d) : '—');
+const rnd = (a, b) => a + Math.random() * (b - a);
+const { DEF, model, sweepDp, piOf, concOf } = Core;
+const isNarrow = () => window.innerWidth < 620;
+const sv = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+/* ---------- state ---------- */
+const S = { ...DEF, play: true, speed: 1, labels: true };
+const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reduce) S.play = false;
+let M = null;
+function recompute() { M = model(S); }
+
+/* ---------- geometry ---------- */
+const G = { x0: 132, x1: 524, yF0: 170, yF1: 254, yM: 254, yP0: 262, yP1: 322 };
+const X = a => G.x0 + a / S.A * (G.x1 - G.x0);
+const aOfX = x => (x - G.x0) / (G.x1 - G.x0) * S.A;
+
+/* ---------- static drawing ---------- */
+function buildStatic() {
+  const g = $('#s-static'); g.innerHTML = '';
+  // pipes
+  sv('rect', { x: 8, y: 208, width: 70, height: 16, class: 'pipe' }, g);
+  sv('rect', { x: 122, y: 208, width: 10, height: 16, class: 'pipe' }, g);
+  sv('rect', { x: 524, y: 208, width: 34, height: 16, class: 'pipe' }, g);
+  sv('rect', { x: 596, y: 118, width: 16, height: 74, class: 'pipe' }, g);
+  sv('rect', { x: 142, y: 322, width: 16, height: 78, class: 'pipe' }, g);
+  // pump
+  sv('circle', { cx: 100, cy: 216, r: 23, class: 'pump' }, g);
+  sv('path', { d: 'M91,204 L114,216 L91,228 Z', fill: 'var(--steel)' }, g);
+  // vessel and channels
+  sv('rect', { x: G.x0 - 4, y: G.yF0 - 10, width: G.x1 - G.x0 + 8, height: G.yP1 - G.yF0 + 20, rx: 10, class: 'wallfill' }, g);
+  sv('rect', { x: G.x0, y: G.yF0, width: G.x1 - G.x0, height: G.yF1 - G.yF0, class: 'chan' }, g);
+  sv('rect', { x: G.x0, y: G.yF0, width: G.x1 - G.x0, height: G.yF1 - G.yF0, fill: 'url(#feedg)', id: 'feedshade' }, g);
+  sv('rect', { x: G.x0, y: G.yP0, width: G.x1 - G.x0, height: G.yP1 - G.yP0, class: 'chan' }, g);
+  sv('polygon', { points: '', class: 'bl', id: 'bl' }, g);
+  sv('rect', { x: G.x0, y: G.yM, width: G.x1 - G.x0, height: 8, class: 'membr' }, g);
+  sv('rect', { x: G.x0 - 4, y: G.yF0 - 10, width: G.x1 - G.x0 + 8, height: G.yP1 - G.yF0 + 20, rx: 10, class: 'wall' }, g);
+  // energy recovery device
+  sv('path', { d: 'M558,196 L640,186 L640,246 L558,236 Z', class: 'equip' }, g);
+  sv('path', { d: 'M604,190 V120', class: 'arrow', 'marker-end': 'url(#ah)', opacity: 0 }, g);
+  // product tank
+  sv('rect', { x: 70, y: 400, width: 170, height: 104, rx: 6, class: 'tank' }, g);
+  sv('path', { d: 'M70,430 q21,-8 42,0 t42,0 t42,0 t42,0', fill: 'none', stroke: 'var(--water)', 'stroke-width': 1.6, opacity: .7 }, g);
+  // flux arrows group
+  sv('g', { id: 'flx' }, g);
+  // gauges
+  const gg = sv('g', { id: 'gauges' }, g);
+  sv('text', { x: 8, y: 274, class: 'gtxtb', id: 'g-dp' }, gg);
+  sv('text', { x: 550, y: 296, class: 'gtxtb', id: 'g-pic' }, gg);
+  sv('text', { x: 82, y: 466, class: 'gtxtb', id: 'g-fp' }, gg);
+  sv('text', { x: 82, y: 486, class: 'gtxtb', id: 'g-tds' }, gg);
+  sv('text', { x: 8, y: 196, class: 'gtxtb', id: 'g-feed' }, gg);
+  sv('text', { x: 8, y: 180, class: 'gtxtb', id: 'g-feed2' }, gg);
+  sv('text', { x: 550, y: 314, class: 'gtxtb', id: 'g-cc' }, gg);
+  sv('circle', { cx: 218, cy: 416, r: 8, class: 'lamp', id: 'lamp', fill: 'var(--ok)' }, gg);
+}
+function buildLabels() {
+  const g = $('#s-labels'); g.innerHTML = '';
+  if (!S.labels) return;
+  const nw = isNarrow();
+  const T = (x, y, txt, cls, anchor) => { const e = sv('text', { x, y, class: cls || 'lbl' }, g); if (anchor) e.setAttribute('text-anchor', anchor); e.textContent = txt; return e; };
+  if (!nw) { T(8, 258, 'Seawater feed', 'lbl'); T(100, 176, 'Pump', 'lbl', 'middle'); }
+  T(G.x0 - 4, G.yF0 - 36, nw ? 'RO module' : 'RO pressure vessel (spiral-wound, drawn flat)', 'lbl b');
+  if (!nw) T(G.x0 - 4, G.yF0 - 20, 'feed side at high pressure above the membrane, permeate side below', 'lbl sm');
+  T(G.x1 - 6, G.yM + 26, 'Membrane', 'lbl', 'end');
+  T(556, 262, nw ? 'ERD' : 'Energy recovery', 'lbl sm');
+  if (nw) T(650, 112, 'Concentrate', 'lbl', 'end'); else T(556, 112, 'Concentrate', 'lbl');
+  T(250, 420, 'Permeate', 'lbl b');
+  T(250, 438, 'product water', 'lbl sm');
+}
+
+/* ---------- dots ---------- */
+const POOL = 460;
+const dots = [];
+function buildDots() {
+  const g = $('#s-dots'); g.innerHTML = ''; dots.length = 0;
+  for (let i = 0; i < POOL; i++) { const e = sv('circle', { r: 2.6, class: 'wdot', cx: 0, cy: -20 }, g); e.style.display = 'none'; dots.push({ e, alive: false }); }
+}
+let acc = 0;
+function exitXFor() {                       // sample the crossing position from the calculated flux profile
+  const cum = M.cum, tot = cum[cum.length - 1]; if (!(tot > 0)) return null;
+  const u = Math.random() * tot; let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] < u) lo = m; else hi = m; }
+  const f = (u - cum[lo]) / Math.max(cum[hi] - cum[lo], 1e-12);
+  return X((lo + f) / M.N * S.A);
+}
+const nearZ = () => M && M.Fp > 0.5;
+function spawn() {
+  const d = dots.find(q => !q.alive); if (!d) return;
+  const sFrac = Math.min(0.5, 0.16 * S.w / 3.5), salt = Math.random() < sFrac / (1 + sFrac);
+  d.alive = true; d.salt = salt; d.st = 0; d.x = G.x0 + 2; d.y = rnd(G.yF0 + 8, G.yF1 - 8); d.vy = 0;
+  d.exitX = null;
+  const pc = salt ? M.saltFrac : M.rec;
+  if (nearZ() && Math.random() < pc) d.exitX = exitXFor();
+  d.e.setAttribute('r', salt ? 3.6 : 2.5); d.e.setAttribute('class', salt ? 'sdot' : 'wdot'); d.e.style.display = '';
+}
+const VX = 62;
+function stepDots(dt) {
+  const rate = 22 * (0.6 + 0.4 * Math.min(1, S.Qf / 4));
+  acc += rate * dt; while (acc >= 1) { acc -= 1; spawn(); }
+  for (const d of dots) {
+    if (!d.alive) continue;
+    if (d.st === 0) {                       // in the feed channel
+      d.x += VX * dt; d.y += rnd(-14, 14) * dt; d.y = clamp(d.y, G.yF0 + 6, G.yF1 - 8);
+      if (d.exitX !== null) d.y += (G.yF1 - 10 - d.y) * Math.min(1, dt * 1.6);
+      if (d.exitX !== null && d.x >= d.exitX) { d.st = 1; d.vy = 70; }
+      else if (d.x > 556) { if (d.x > 596) { d.alive = false; d.e.style.display = 'none'; continue; } d.y = 216 + (d.y - 212) * 0.15; }
+    } else if (d.st === 1) {                // through the membrane into the permeate channel
+      d.y += d.vy * dt; if (d.y > G.yP0 + 10) { d.st = 2; d.ty = rnd(G.yP0 + 12, G.yP1 - 10); }
+    } else if (d.st === 2) {                // along the permeate channel toward the outlet
+      d.y += (d.ty - d.y) * Math.min(1, dt * 3); d.x -= (VX * 0.9) * dt;
+      if (d.x <= 150) { d.st = 3; d.x = 150; }
+    } else {                                // down the permeate pipe into the tank
+      d.y += 80 * dt; d.x += (150 - d.x) * Math.min(1, dt * 4);
+      if (d.y > 430) { d.alive = false; d.e.style.display = 'none'; continue; }
+    }
+    d.e.setAttribute('cx', d.x.toFixed(1)); d.e.setAttribute('cy', d.y.toFixed(1));
+  }
+}
+
+/* ---------- dynamic schematic ---------- */
+function updateSchematic() {
+  const m = M, N = m.N, cf = m.cf;
+  // salinity shading along the feed channel
+  const lg = $('#feedg'); lg.innerHTML = '';
+  for (let i = 0; i <= 24; i++) { const j = Math.round(i / 24 * N); const op = clamp(0.05 + 0.2 * m.cb[j] / cf, 0, 0.7); sv('stop', { offset: (i / 24).toFixed(3), 'stop-color': 'var(--salt)', 'stop-opacity': op.toFixed(3) }, lg); }
+  // polarization layer
+  const pts = [], bot = [];
+  for (let i = 0; i <= 40; i++) {
+    const j = Math.round(i / 40 * N), x = G.x0 + i / 40 * (G.x1 - G.x0), th = m.mod[j] > 1.002 ? 2 + clamp(Math.log(m.mod[j]) * 36, 0, 32) : 0;
+    pts.push(x.toFixed(1) + ',' + (G.yF1 - th).toFixed(1));
+  }
+  $('#bl').setAttribute('points', pts.join(' ') + ` ${G.x1},${G.yF1} ${G.x0},${G.yF1}`);
+  // flux arrows
+  const fg = $('#flx'); fg.innerHTML = '';
+  const jmax = Math.max(1e-9, ...m.J);
+  for (let i = 0; i < 9; i++) {
+    const a = (i + 0.5) / 9 * S.A, j = clamp(Math.round(a / S.A * N), 0, N), len = m.J[j] / jmax * 20;
+    if (len < 1.5) continue;
+    const x = X(a); sv('path', { d: `M${x.toFixed(1)},${G.yM + 10} v${(4 + len).toFixed(1)}`, class: 'flx', 'marker-end': 'url(#ahw)' }, fg);
+  }
+  // gauges
+  const nw = isNarrow();
+  $('#g-dp').textContent = `Δp ${fx(S.dp, 0)} bar`;
+  $('#g-feed2').textContent = `${fx(S.w, 2)} wt%`;
+  $('#g-feed').textContent = `${fx(S.Qf * 1000, 0)} L/h`;
+  $('#g-pic').textContent = isFinite(m.piC) ? `π ${fx(m.piC, 1)} bar` : '';
+  $('#g-cc').textContent = isFinite(m.wc) ? `${fx(m.wc, 2)} wt%` : '';
+  $('#g-fp').textContent = `${fx(m.Fp, 0)} L/h`;
+  $('#g-tds').textContent = isFinite(m.tdsp) ? `${fx(m.tdsp, m.tdsp < 100 ? 1 : 0)} mg/L NaCl` : 'no permeate';
+  const bad = !isFinite(m.tdsp) ? 'var(--bad)' : m.tdsp < 500 ? 'var(--ok)' : m.tdsp < 3000 ? 'var(--warn)' : 'var(--bad)';
+  $('#lamp').setAttribute('fill', bad);
+  const lvl = clamp(m.Fp / 4000, 0.05, 1);
+  $('#plantcap').textContent = S.noPol ? 'Flux is the same along the whole module because the feed salinity is held constant.' : 'Water crosses where the flux is highest, near the feed end; the salt is left behind and the brine thickens toward the concentrate outlet.';
+}
+
+/* ---------- regime ---------- */
+const RN = ['Making water along the whole module', 'Near the osmotic limit', 'Past the osmotic limit', 'No water', 'Feed flow used up'];
+const RC = ['ok', 'warn', 'bad', 'bad', 'warn'];
+function regimeNow() {
+  const m = M;
+  if (m.Fp < 1) return 3;
+  if (m.rec > 0.995) return 4;
+  if (m.ndpOut <= 0.02 * S.dp || m.Jout < 0.05 * m.Jin) return 2;
+  if (m.ndpOut < 0.25 * S.dp) return 1;
+  return 0;
+}
+function updateRegime() {
+  const r = regimeNow(), m = M, ch = $('#rchip');
+  ch.textContent = RN[r]; ch.className = 'chip ' + RC[r];
+  $('#rpct').textContent = `F_p = ${fx(m.Fp, 0)} L/h,  recovery ${fx(m.rec * 100, 0)}%`;
+  const strip = $('#rstrip');
+  const pic = clamp(m.piF / S.dp, 0, 1), pcc = clamp((m.piC - m.piF) / S.dp, 0, 1 - pic), rest = Math.max(0, 1 - pic - pcc);
+  strip.innerHTML = `<i style="width:${(pic * 100).toFixed(1)}%;background:var(--unused-bg)" title="feed osmotic pressure"></i><i style="width:${(pcc * 100).toFixed(1)}%;background:var(--warn-bg)" title="extra osmotic pressure in the brine"></i><i style="width:${(rest * 100).toFixed(1)}%;background:var(--used-bg)" title="left for water flux"></i>`;
+  $('#rtext').innerHTML = [
+    `Of the ${fx(S.dp, 0)} bar applied, ${fx(m.piF, 1)} bar pays for the feed's osmotic pressure (orange) and ${isFinite(m.piC) ? fx(Math.max(0, m.piC - m.piF), 1) : '—'} bar more for the thickening brine (amber). The rest, in blue, is what drives water through the membrane.`,
+    `At the brine end the wall osmotic pressure is ${fx(m.piw[m.N], 1)} bar against ${fx(S.dp, 0)} bar applied, so the last part of the membrane makes little water (flux ${fx(m.Jout, 1)} against ${fx(m.Jin, 1)} L m⁻² h⁻¹ at the feed end). Lower the recovery or raise the pressure.`,
+    `At the brine end the wall osmotic pressure (${fx(m.piw[m.N], 1)} bar) has reached the applied pressure, so the last part of the membrane makes almost no water. More area or less feed flow would not help; the pressure has to rise or the recovery has to fall.`,
+    `The applied pressure is below the osmotic pressure at the wall (${fx(m.piw[0], 1)} bar), so there is no net driving force for water. Raise Δp above the osmotic pressure.`,
+    `Almost all of the feed leaves as permeate. With the feed salinity held constant (Example 8.3) the calculation does not stop at the osmotic limit; in a real vessel the brine would reach that limit first, so untick the hold box to see it.`][r];
+  const dc = $('#dchip'), tx = $('#rtext2');
+  const rmax = m.Rmax;
+  dc.textContent = `Recovery ${fx(m.rec * 100, 0)}%` + (rmax > 0 ? `, limit ${fx(rmax * 100, 0)}% at this pressure` : ', limit 0%');
+  dc.className = 'chip ' + (m.rec > rmax ? 'bad' : m.rec > 0.85 * rmax ? 'warn' : 'info');
+  tx.innerHTML = `Even with complete rejection and no polarization the brine cannot be concentrated past the point where its osmotic pressure equals Δp, which at ${fx(S.dp, 0)} bar and ${fx(S.w, 1)} wt% is a recovery of 1 − π<sub>f</sub>/Δp = ${fx(rmax * 100, 0)}%.` +
+    (m.rec > rmax && S.hold ? ' The salinity is held constant, so this limit is not applied in the calculation.' : '');
+}
+
+/* ---------- controls ---------- */
+const SL = [
+  { head: 'Feed and pressure' },
+  { id: 'dp', lab: 'Applied pressure Δp', min: 10, max: 120, step: 1, out: v => `${fx(v, 0)} bar`, sub: () => `feed osmotic pressure ${fx(M.piF, 1)} bar. Example 8.3: 60 bar` },
+  { id: 'w', lab: 'Feed salinity, NaCl', min: 0.1, max: 7, step: 0.05, out: v => `${fx(v, 2)} wt%`, sub: () => `${fx(M.cf * 58.44, 1)} g/L. Seawater is about 3.5 wt%` },
+  { id: 'T', lab: 'Feed temperature', min: 10, max: 30, step: 1, out: v => `${fx(v, 0)} °C`, sub: () => `A<sub>w</sub> here: ${fx(M.Aw, 2)} L m⁻² h⁻¹ bar⁻¹ (area ratio ${fx(Core.areaRatio(S.T), 2)})` },
+  { head: 'Membrane unit' },
+  { id: 'A', lab: 'Membrane area A', min: 5, max: 120, step: 1, out: v => `${fx(v, 0)} m²`, sub: () => 'Example 8.3: 30 m²' },
+  { id: 'Qf', lab: 'Feed flow', min: 0.5, max: 12, step: 0.05, out: v => `${fx(v * 1000, 0)} L/h`, sub: () => `${fx(v2(S.Qf * 24), 0)} m³/day. Example 8.3 has no feed flow; 3960 L/h gives 50% recovery` },
+  { id: 'Aw', lab: 'Water permeability A<sub>w</sub> at 25 °C', min: 0.5, max: 4, step: 0.1, out: v => `${fx(v, 1)} L m⁻² h⁻¹ bar⁻¹`, sub: () => 'Example 8.3: 2.0' },
+  { id: 'Rej', lab: 'True salt rejection at 66 L m⁻² h⁻¹', min: 95, max: 99.95, step: 0.05, out: v => `${fx(v, 2)} %`, sub: () => `salt permeability B = ${fx(M.B, 3)} L m⁻² h⁻¹` },
+  { head: 'Polarization' },
+  { id: 'k', lab: 'Mass-transfer coefficient k', min: 20, max: 800, step: 5, out: v => `${fx(v, 0)} L m⁻² h⁻¹`, sub: () => S.noPol ? 'off: tick “No polarization” to change this' : 'raise it with cross-flow velocity and spacers' },
+  { head: 'Energy recovery' },
+  { id: 'erd', lab: 'Energy recovered from the concentrate', min: 0, max: 95, step: 5, out: v => `${fx(v, 0)} %`, sub: () => 'pressure exchanger or turbine; 0 means none' }
+];
+const v2 = x => x;
+function buildControls() {
+  const box = $('#sliders'); box.innerHTML = '';
+  SL.forEach(c => {
+    if (c.head) { const h = document.createElement('div'); h.className = 'hd'; h.style.cssText = 'font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);margin:8px 0 8px;padding-bottom:3px'; h.textContent = c.head; box.appendChild(h); return; }
+    const d = document.createElement('div'); d.className = 'sl'; d.id = 'row-' + c.id;
+    d.innerHTML = `<label for="sl-${c.id}">${c.lab}</label><output id="sl-${c.id}-o" for="sl-${c.id}"></output><input type="range" id="sl-${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" value="${S[c.id]}"><span class="sub" id="sl-${c.id}-s"></span>`;
+    box.appendChild(d);
+    d.querySelector('input').addEventListener('input', e => { S[c.id] = +e.target.value; onModel(); });
+  });
+}
+function syncControls() {
+  SL.forEach(c => { if (!c.id) return; const el = $('#sl-' + c.id); if (el) el.value = S[c.id]; });
+  $('#c-meas').checked = S.meas; $('#c-hold').checked = S.hold; $('#c-pip').checked = S.noPip; $('#c-pol').checked = S.noPol;
+  $('#sl-k').disabled = S.noPol; $('#row-k').classList.toggle('dis', S.noPol);
+}
+function updateSliderText() { SL.forEach(c => { if (!c.id) return; $('#sl-' + c.id + '-o').textContent = c.out(S[c.id]); $('#sl-' + c.id + '-s').innerHTML = c.sub(); }); }
+const PRESETS = [
+  ['Example 8.3', { ...DEF }],
+  ['Add polarization', { ...DEF, noPol: false, k: 200 }],
+  ['Let the brine thicken', { ...DEF, noPol: false, k: 200, hold: false, noPip: false }],
+  ['Cold feed, 10 °C', { ...DEF, T: 10 }],
+  ['Brackish water', { ...DEF, w: 0.5, dp: 20, noPol: false, k: 200, hold: false, noPip: false }]
+];
+function buildPresets() {
+  const box = $('#presets'); box.innerHTML = '';
+  PRESETS.forEach(p => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = p[0]; b.addEventListener('click', () => { Object.assign(S, p[1]); syncControls(); onModel(); }); box.appendChild(b); });
+}
+['meas', 'hold', 'pip', 'pol'].forEach(k => $('#c-' + k).addEventListener('change', e => { const key = { meas: 'meas', hold: 'hold', pip: 'noPip', pol: 'noPol' }[k]; S[key] = e.target.checked; syncControls(); onModel(); }));
+
+/* ---------- numbers ---------- */
+function updateNums() {
+  const m = M, rows = [], H = t => rows.push(['hd', t]), A = (l, v, cls, tag) => rows.push(['row', l, v, cls || '', tag || '']);
+  H('Production');
+  A('Permeate flow F<sub>p</sub>', `${fx(m.Fp, 0)} L/h`);
+  A('Permeate flow, per day', `${fx(m.FpDay, 1)} m³/day`);
+  A('Recovery, F<sub>p</sub>/F<sub>m</sub>', `${fx(m.rec * 100, 1)} %`, m.rec > m.Rmax ? 'bad' : '');
+  A('Average water flux J<sub>w</sub>', `${fx(m.Javg, 1)} L m⁻² h⁻¹`);
+  A('Flux at the feed end', `${fx(m.Jin, 1)} L m⁻² h⁻¹`);
+  A('Flux at the brine end', `${fx(m.Jout, 1)} L m⁻² h⁻¹`, m.Jout < 0.25 * m.Jin ? 'bad' : '');
+  H('Driving pressure');
+  A('Feed osmotic pressure π<sub>f</sub>', `${fx(m.piF, 1)} bar`);
+  A('NDP at the feed end', `${fx(m.ndpIn, 1)} bar`, m.ndpIn <= 0 ? 'bad' : '');
+  A('NDP at the brine end', `${fx(m.ndpOut, 1)} bar`, m.ndpOut < 0.25 * S.dp ? 'bad' : '');
+  A('Osmotic share of Δp at the feed end', `${fx(clamp(m.piw[0] / S.dp, 0, 9) * 100, 0)} %`);
+  H('Polarization and quality');
+  A('Polarization modulus c<sub>w</sub>/c<sub>b</sub>, feed end', fx(m.modIn, 2), m.modIn > 1.5 ? 'bad' : '');
+  A('Polarization modulus, brine end', fx(m.modOut, 2), m.modOut > 1.5 ? 'bad' : '');
+  A('Permeate salinity', isFinite(m.tdsp) ? `${fx(m.tdsp, m.tdsp < 100 ? 1 : 0)} mg/L` : '—', isFinite(m.tdsp) && m.tdsp > 1000 ? 'bad' : '');
+  A('Observed rejection of the unit', isFinite(m.Rsys) ? `${fx(m.Rsys * 100, 2)} %` : '—');
+  A('True rejection at the feed end', fx(m.trueRIn * 100, 2) + ' %');
+  A('Concentrate salinity', isFinite(m.wc) ? `${fx(m.wc, 2)} wt%` : '—');
+  H('Energy');
+  A('Hydraulic energy, no recovery', `${fx(m.noErdE, 2)} kWh/m³`);
+  A('Hydraulic energy, with recovery', `${fx(m.erdE, 2)} kWh/m³`, '', S.erd > 0 ? 'ERD' : '');
+  $('#nums').innerHTML = rows.map(r => r[0] === 'hd' ? `<div class="hd">${r[1]}</div>` : `<dt>${r[1]}${r[4] ? `<span class="tag">${r[4]}</span>` : ''}</dt><dd class="${r[3]}">${r[2]}</dd>`).join('');
+}
+
+/* ---------- charts ---------- */
+const nice = x => { const p = Math.pow(10, Math.floor(Math.log10(x))), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+function frame(W, H, m, xmax, ymax, xt, yt, xl, yl, fy) {
+  const Xs = v => m.l + v / xmax * (W - m.l - m.r), Ys = v => m.t + (1 - v / ymax) * (H - m.t - m.b);
+  let s = '';
+  for (let v = 0; v <= xmax + 1e-9; v += xt) s += `<path class="gridl" d="M${Xs(v).toFixed(1)},${m.t} V${H - m.b}"/><text class="ct" text-anchor="middle" x="${Xs(v).toFixed(1)}" y="${H - m.b + 15}">${+v.toFixed(2)}</text>`;
+  for (let v = 0; v <= ymax + 1e-9; v += yt) s += `<path class="gridl" d="M${m.l},${Ys(v).toFixed(1)} H${W - m.r}"/><text class="ct" text-anchor="end" x="${m.l - 6}" y="${(Ys(v) + 3.5).toFixed(1)}">${fy ? fy(v) : +v.toFixed(2)}</text>`;
+  s += `<path class="axis" d="M${m.l},${m.t} V${H - m.b} H${W - m.r}"/>`;
+  s += `<text class="cl" text-anchor="middle" x="${(m.l + (W - m.l - m.r) / 2).toFixed(1)}" y="${H - 6}">${xl}</text>`;
+  s += `<text class="cl" text-anchor="middle" transform="translate(13,${(m.t + (H - m.t - m.b) / 2).toFixed(1)}) rotate(-90)">${yl}</text>`;
+  return { X: Xs, Y: Ys, s };
+}
+const poly = (pts, Xs, Ys) => pts.map(p => Xs(p[0]).toFixed(1) + ',' + Ys(p[1]).toFixed(1)).join(' ');
+let cid = 0;
+function chartBal() {
+  const svg = $('#ch-bal'), nw = isNarrow(), W = nw ? 400 : 1000, H = nw ? 300 : 320, m = { l: 52, r: 14, t: 14, b: 40 };
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const ymax = nice(Math.max(S.dp, ...M.piw.map(v => isFinite(v) ? v : 0)) * 1.1);
+  const f = frame(W, H, m, S.A, ymax, nice(S.A / 6), nice(ymax / 5), 'Position along the membrane, from the feed end (m²)', 'Pressure (bar)');
+  const id = 'cl' + (cid++);
+  const net = M.a.map((a, i) => [a, Math.max(0, S.dp - (M.piw[i] - (S.noPip ? 0 : M.pip[i])))]);
+  const wall = M.a.map((a, i) => [a, M.piw[i] - (S.noPip ? 0 : M.pip[i])]);
+  const area = `${f.X(0)},${f.Y(S.dp)} ${f.X(S.A)},${f.Y(S.dp)} ` + wall.slice().reverse().map(p => f.X(p[0]).toFixed(1) + ',' + f.Y(Math.min(p[1], S.dp)).toFixed(1)).join(' ');
+  svg.innerHTML = f.s + `<polygon class="aused" points="${area}"/>` +
+    `<path class="dpline" d="M${f.X(0)},${f.Y(S.dp)} H${f.X(S.A)}"/>` +
+    `<polyline class="ghost" points="${poly(M.a.map((a, i) => [a, M.pib[i]]), f.X, f.Y)}"/>` +
+    `<polyline class="curve2" points="${poly(wall, f.X, f.Y)}"/>` +
+    `<text class="cv" x="${f.X(S.A) - 8}" y="${f.Y(S.dp) - 6}" text-anchor="end" fill="var(--navy)">applied Δp = ${fx(S.dp, 0)} bar</text>` +
+    `<text class="cv" x="${f.X(S.A * 0.99)}" y="${f.Y(wall[M.N][1]) - 8}" text-anchor="end" fill="var(--load)">osmotic pressure at the wall</text>` +
+    `<text class="ct b" x="${f.X(S.A * 0.99)}" y="${f.Y(M.pib[M.N]) + 18}" text-anchor="end">osmotic pressure in the bulk (dashed)</text>` +
+    `<text class="cl" x="${f.X(S.A * 0.5)}" y="${f.Y((S.dp + Math.min(wall[Math.round(M.N / 2)][1], S.dp)) / 2) + 4}" text-anchor="middle" fill="var(--used)">net driving pressure</text>`;
+}
+function chartFlux() {
+  const svg = $('#ch-flux'), W = 360, H = 320, m = { l: 52, r: 12, t: 14, b: 40 };
+  const xs = []; for (let x = 5; x <= 120; x += 2.5) xs.push(x);
+  const cur = sweepDp(S, xs), idl = xs.map(x => [x, Math.max(0, M.Aw * (x - M.piF))]);
+  const ymax = nice(Math.max(...cur.map(c => c.Jav), M.Javg, 20) * 1.1);
+  const f = frame(W, H, m, 120, ymax, 20, nice(ymax / 5), 'Applied pressure Δp (bar)', 'Average flux (L m⁻² h⁻¹)');
+  svg.innerHTML = f.s + `<polyline class="ghost" points="${poly(idl, f.X, f.Y)}"/>` +
+    `<polyline class="curve1" points="${poly(cur.map(c => [c.x, c.Jav]), f.X, f.Y)}"/>` +
+    `<circle class="bdot" cx="${f.X(S.dp).toFixed(1)}" cy="${f.Y(M.Javg).toFixed(1)}" r="5"/>` +
+    `<text class="ct b" x="${m.l + 6}" y="${m.t + 12}">solid: this model, dashed: A<tspan font-size="8" dy="2">w</tspan><tspan dy="-2">(Δp − π</tspan><tspan font-size="8" dy="2">f</tspan><tspan dy="-2">)</tspan></text>`;
+}
+function chartTds() {
+  const svg = $('#ch-tds'), W = 360, H = 320, m = { l: 56, r: 12, t: 14, b: 40 };
+  const xs = []; for (let x = 5; x <= 120; x += 2.5) xs.push(x);
+  const cur = sweepDp({ ...S, noPip: false }, xs);
+  const pts = cur.filter(c => isFinite(c.tds) && c.tds > 0);
+  const ymax = nice(Math.max(1000, 2.5 * (isFinite(M.tdsp) ? M.tdsp : 0)));
+  const f = frame(W, H, m, 120, ymax, 20, nice(ymax / 5), 'Applied pressure Δp (bar)', 'Permeate salinity (mg/L NaCl)');
+  const id = 'tc' + (cid++);
+  svg.innerHTML = `<defs><clipPath id="${id}"><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}"/></clipPath></defs>` + f.s +
+    `<polyline class="curve3" clip-path="url(#${id})" points="${poly(pts.map(c => [c.x, c.tds]), f.X, f.Y)}"/>` +
+    (isFinite(M.tdsp) ? `<circle class="bdot" cx="${f.X(S.dp).toFixed(1)}" cy="${f.Y(Math.min(M.tdsp, ymax)).toFixed(1)}" r="5"/>` : '') +
+    `<text class="ct b" text-anchor="end" x="${W - m.r - 4}" y="${H - m.b - 24}">salt flux does not depend on pressure,</text><text class="ct b" text-anchor="end" x="${W - m.r - 4}" y="${H - m.b - 11}">water flux does</text>`;
+}
+function chartLim() {
+  const svg = $('#ch-lim'), W = 360, H = 320, m = { l: 52, r: 12, t: 14, b: 40 };
+  const ymax = nice(Math.max(S.dp * 1.4, M.piF * 2.2));
+  const f = frame(W, H, m, 1, ymax, 0.2, nice(ymax / 5), 'Recovery', 'Concentrate osmotic pressure (bar)');
+  const pts = []; for (let r = 0; r <= 0.95; r += 0.01) pts.push([r, M.piF / (1 - r)]);
+  const id = 'lc' + (cid++);
+  const rm = M.Rmax;
+  svg.innerHTML = `<defs><clipPath id="${id}"><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}"/></clipPath></defs>` + f.s +
+    `<rect x="${f.X(rm).toFixed(1)}" y="${m.t}" width="${(W - m.r - f.X(rm)).toFixed(1)}" height="${H - m.t - m.b}" fill="var(--bad-bg)"/>` +
+    `<path class="dpline" d="M${m.l},${f.Y(S.dp).toFixed(1)} H${W - m.r}"/>` +
+    `<polyline class="curve2" clip-path="url(#${id})" points="${poly(pts, f.X, f.Y)}"/>` +
+    `<circle class="bdot" cx="${f.X(clamp(M.rec, 0, 0.95)).toFixed(1)}" cy="${f.Y(Math.min(M.piF / (1 - clamp(M.rec, 0, 0.95)), ymax)).toFixed(1)}" r="5"/>` +
+    `<text class="cv" x="${m.l + 6}" y="${f.Y(S.dp) - 6}" fill="var(--navy)">applied Δp</text>` +
+    `<text class="ct b" x="${f.X(rm) + 4}" y="${m.t + 36}">no water</text>` +
+    `<text class="ct b" x="${m.l + 6}" y="${H - m.b - 8}">π = π</text>`.replace('π = π', '') +
+    `<text class="ct" x="${m.l + 6}" y="${m.t + 12}">brine π = π<tspan font-size="8" dy="2">f</tspan><tspan dy="-2">/(1 − recovery), full rejection</tspan></text>`;
+}
+
+/* ---------- loop ---------- */
+function onModel() { recompute(); updateAll(); }
+function updateAll() {
+  updateSliderText(); updateSchematic(); updateRegime(); updateNums();
+  chartBal(); chartFlux(); chartTds(); chartLim();
+}
+let last = performance.now();
+function frameLoop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000) * S.speed; last = now;
+  if (S.play) stepDots(dt);
+  requestAnimationFrame(frameLoop);
+}
+
+/* ---------- wiring ---------- */
+function setPlay(p) { S.play = p; const b = $('#b-play'); b.textContent = p ? 'Pause' : 'Play'; b.setAttribute('aria-pressed', String(p)); }
+$('#b-play').addEventListener('click', () => setPlay(!S.play));
+document.querySelectorAll('[data-sp]').forEach(b => b.addEventListener('click', () => { S.speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
+$('#c-lbl').addEventListener('change', e => { S.labels = e.target.checked; buildLabels(); });
+let rt = null; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { buildLabels(); if (M) { chartBal(); } }, 120); });
+
+buildStatic(); buildLabels(); buildDots(); buildControls(); buildPresets(); syncControls(); setPlay(S.play); recompute(); updateAll();
+requestAnimationFrame(frameLoop);
+
+/* test hooks */
+window.__ro = {
+  S, model: () => M,
+  set: o => { Object.assign(S, o); syncControls(); onModel(); },
+  advance: sec => { for (let i = 0; i < sec * 30; i++) stepDots(1 / 30); },
+  dots: () => dots.filter(d => d.alive).length
+};
+})();
+</script>
+</body>
+</html>

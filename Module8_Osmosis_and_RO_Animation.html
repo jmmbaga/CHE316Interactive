@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Osmosis and Reverse Osmosis: animated</title>
+<style>
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --navy:#1c3f6e; --chip:#e8edf3;
+  --ok:#18803a; --bad:#c4302b; --gold:#a87c00;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --navy:#9cc2f3; --chip:#202b38; --ok:#5ccf80; --bad:#ff8176; --gold:#e6b93e; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;padding:18px 16px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:2px 0 4px;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:95ch}
+.app{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,0.8fr);gap:16px;align-items:start}
+@media (max-width:950px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:4px}
+.btn{font:inherit;font-size:13px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.btn.pri{background:var(--navy);color:var(--panel);border-color:var(--navy)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:8px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+.status{font-size:15px;font-weight:600;padding:8px 10px;border-radius:5px;border:1px solid var(--rule);margin-bottom:8px}
+.s-os{border-color:#1f5fbf;color:#1f5fbf}.s-eq{border-color:var(--gold);color:var(--gold)}.s-ro{border-color:var(--ok);color:var(--ok)}
+.bars{display:grid;gap:6px;margin-top:6px}
+.bar{display:grid;grid-template-columns:70px 1fr 64px;align-items:center;gap:8px;font-size:13px}
+.bar .tr{height:14px;background:var(--chip);border-radius:3px;position:relative;overflow:hidden}
+.bar .fl{height:100%;border-radius:3px}
+.note{font-size:13.5px}.note p{margin:0 0 6px}.note b{color:var(--navy)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+.key i{display:inline-block;border-radius:50%;vertical-align:middle;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow">CHE 316 · Module 8 · Membranes</div>
+    <h1>Osmosis and reverse osmosis, animated</h1>
+    <p>Pure water on the left, salt solution on the right, a semipermeable membrane between them. A piston on the salt side applies pressure. Move the pressure slider through the osmotic pressure π and watch the flow reverse.</p>
+  </div>
+
+  <div class="app">
+    <div class="panel">
+      <div class="card">
+        <canvas id="cv" width="760" height="440"></canvas>
+        <div class="key">
+          <span><i style="width:8px;height:8px;background:#3d8bff"></i>water</span>
+          <span><i style="width:11px;height:11px;background:#e08a00"></i>salt ions (rejected)</span>
+          <span>arrow thickness shows net water flow; ringed particles just crossed</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Concentration, π and applied pressure against time</h2>
+        <canvas id="ch" width="760" height="230"></canvas>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <div id="status" class="status s-eq"></div>
+        <div class="row">
+          <button class="btn" data-p="os">Osmosis (P = 0)</button>
+          <button class="btn" data-p="eq">Equilibrium (P = π)</button>
+          <button class="btn" data-p="ro">Reverse osmosis</button>
+          <button class="btn" data-p="hi">High pressure</button>
+          <button class="btn" data-p="leak">Leaky membrane</button>
+        </div>
+        <div class="sl"><label for="P">Applied pressure on the salt side, P (bar)</label><output id="oP"></output>
+          <input id="P" type="range" min="0" max="100" step="0.5" value="0"></div>
+        <div class="sl"><label for="c0">Starting salt concentration (g/L)</label><output id="oc0"></output>
+          <input id="c0" type="range" min="5" max="70" step="1" value="35">
+          <span class="sub">Changing it restarts the experiment.</span></div>
+        <div class="sl"><label for="R">Membrane rejection of salt (%)</label><output id="oR"></output>
+          <input id="R" type="range" min="50" max="100" step="0.5" value="100"></div>
+        <div class="sl"><label for="K">Membrane permeability (relative)</label><output id="oK"></output>
+          <input id="K" type="range" min="0.2" max="3" step="0.1" value="1"></div>
+        <div class="sl"><label for="spd">Animation speed</label><output id="ospd"></output>
+          <input id="spd" type="range" min="0.5" max="4" step="0.5" value="1.5"></div>
+        <div class="row" style="margin-top:4px">
+          <button class="btn pri" id="pause">Pause</button>
+          <button class="btn" id="reset">Restart</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Pressures</h2>
+        <div class="bars">
+          <div class="bar"><span>applied P</span><div class="tr"><div class="fl" id="bP" style="background:#1f5fbf"></div></div><span id="vP" style="font-family:var(--mono)"></span></div>
+          <div class="bar"><span>osmotic π</span><div class="tr"><div class="fl" id="bpi" style="background:#c62828"></div></div><span id="vpi" style="font-family:var(--mono)"></span></div>
+        </div>
+        <dl class="nums" style="margin-top:10px" id="nums"></dl>
+      </div>
+
+      <div class="card note">
+        <h2>What you are seeing</h2>
+        <p><b>Osmosis (P &lt; π):</b> water moves to the salty side, which dilutes it and lifts the piston. Nothing has to push it. π falls as the solution dilutes.</p>
+        <p><b>Equilibrium (P = π):</b> the pressure that just stops the flow is the osmotic pressure. Water passes both ways at equal rates.</p>
+        <p><b>Reverse osmosis (P &gt; π):</b> the piston squeezes water out through the membrane, leaving the salt behind. Net flux ∝ P − π, as in J<sub>w</sub> = A<sub>w</sub>(Δp − Δπ).</p>
+        <p><b>Limit:</b> as water leaves, the salt side concentrates and π rises until it reaches P. Recovery stops there, which is why a higher pressure is needed for a higher recovery.</p>
+        <p>Lower the rejection to let salt leak through: the permeate gets salty and the effective π falls.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var cv=$("cv"),ctx=cv.getContext("2d"),chc=$("ch"),cx2=chc.getContext("2d");
+var BETA=0.77, VT=2.0, H0=165, FLOOR=400, X0=40, X1=720, XM=380, NPV=70;
+var VMIN=0.35, VMAX=1.65;
+var st={P:0,c0:35,R:100,K:1,spd:1.5,paused:false};
+var m={}, parts=[], hist=[], t=0, flowNow=0;
+
+function reset(){
+  m.Vr=1.0; m.mr=st.c0*m.Vr; m.ml=0; m.stop=false;
+  parts=[]; hist=[]; t=0; flowNow=0;
+  fillParts();
+}
+function Vl(){return VT-m.Vr;}
+function cr(){return m.mr/m.Vr;} function cl(){return m.ml/Vl();}
+function piEff(){ return BETA*(st.R/100)*Math.max(cr()-cl(),0); }
+
+function surf(side){ return FLOOR-(side===1?m.Vr:Vl())*H0; }
+function mk(type,side){
+  var x0=side===0?X0+6:XM+6, x1=side===0?XM-6:X1-6, ys=surf(side)+6;
+  var a=Math.random()*6.28, v=type==="w"?55:40;
+  return {t:type,s:side,x:x0+Math.random()*(x1-x0),y:ys+Math.random()*(FLOOR-6-ys),vx:Math.cos(a)*v,vy:Math.sin(a)*v,fl:0};
+}
+function counts(type,side){ var n=0; for(var i=0;i<parts.length;i++) if(parts[i].t===type&&parts[i].s===side) n++; return n; }
+function fillParts(){
+  var i; for(i=0;i<Math.round(Vl()*NPV);i++) parts.push(mk("w",0));
+  for(i=0;i<Math.round(m.Vr*NPV);i++) parts.push(mk("w",1));
+  for(i=0;i<Math.round(m.mr);i++) parts.push(mk("s",1));
+}
+function pick(type,side,nearest){
+  var best=-1,bv=1e9,i,v;
+  for(i=0;i<parts.length;i++){ var p=parts[i]; if(p.t!==type||p.s!==side) continue;
+    v=side===0?XM-p.x:p.x-XM; if(v<bv){bv=v;best=i;} }
+  return best;
+}
+function removeRand(type,side){
+  var idx=[],i; for(i=0;i<parts.length;i++) if(parts[i].t===type&&parts[i].s===side) idx.push(i);
+  if(idx.length) parts.splice(idx[Math.floor(Math.random()*idx.length)],1);
+}
+function move(type,from){
+  var i=pick(type,from,true); if(i<0) return false;
+  var p=parts[i]; p.s=1-from; p.x=from===0?XM+8:XM-8; p.fl=1; p.vx=(from===0?1:-1)*Math.abs(p.vx)+10; return true;
+}
+function sync(type,tL,tR){
+  var cL=counts(type,0),cR=counts(type,1);
+  while(cL>tL&&cR<tR){ if(!move(type,0)) break; cL--; cR++; }
+  while(cR>tR&&cL<tL){ if(!move(type,1)) break; cR--; cL++; }
+  while(cL>tL){ removeRand(type,0); cL--; } while(cL<tL){ parts.push(mk(type,0)); cL++; }
+  while(cR>tR){ removeRand(type,1); cR--; } while(cR<tR){ parts.push(mk(type,1)); cR++; }
+}
+
+function step(dt){
+  var piE=piEff(), P=st.P, R=st.R/100;
+  var net=0.04*st.K*(piE-P)/27;                // volume units per s into the salt side
+  var dV=net*dt; var Vn=m.Vr+dV; m.stop=false;
+  if(Vn>VMAX){Vn=VMAX;m.stop=true;} if(Vn<VMIN){Vn=VMIN;m.stop=true;}
+  dV=Vn-m.Vr;
+  // solute: carried out with water in RO (leak), plus diffusion
+  var dm=0;
+  if(dV<0) dm=(-dV)*(1-R)*cr();                // moves right -> left
+  dm+=0.02*(1-R)*(cr()-cl())*dt*st.K;
+  dm=Math.min(dm,m.mr*0.5);
+  m.mr-=dm; m.ml+=dm; m.Vr=Vn; flowNow=dV/dt;
+  sync("w",Math.round(Vl()*NPV),Math.round(m.Vr*NPV));
+  sync("s",Math.round(m.ml),Math.round(m.mr));
+  // motion
+  var i,p,xa,xb,ya;
+  for(i=0;i<parts.length;i++){
+    p=parts[i]; xa=p.s===0?X0+3:XM+3; xb=p.s===0?XM-3:X1-3; ya=surf(p.s)+3;
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+    if(p.x<xa){p.x=xa;p.vx=Math.abs(p.vx);} if(p.x>xb){p.x=xb;p.vx=-Math.abs(p.vx);}
+    if(p.y<ya){p.y=ya;p.vy=Math.abs(p.vy);} if(p.y>FLOOR-3){p.y=FLOOR-3;p.vy=-Math.abs(p.vy);}
+    if(Math.random()<dt*0.8){ var a=Math.random()*6.28,v=p.t==="w"?55:40; p.vx=Math.cos(a)*v; p.vy=Math.sin(a)*v; }
+    if(p.fl>0) p.fl=Math.max(0,p.fl-dt*1.5);
+  }
+  t+=dt;
+  if(hist.length===0||t-hist[hist.length-1].t>0.25) hist.push({t:t,c:cr(),pi:piE,P:P});
+  if(hist.length>400) hist.shift();
+}
+
+/* ---------- drawing ---------- */
+function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function draw(){
+  var ink=css("--ink"), muted=css("--muted"), W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  var yL=surf(0), yR=surf(1);
+  // fluid
+  ctx.fillStyle="rgba(61,139,255,0.10)"; ctx.fillRect(X0,yL,XM-X0,FLOOR-yL);
+  ctx.fillStyle="rgba(224,138,0,0.10)"; ctx.fillRect(XM,yR,X1-XM,FLOOR-yR);
+  // container
+  ctx.strokeStyle=ink; ctx.lineWidth=3; ctx.beginPath();
+  ctx.moveTo(X0,150); ctx.lineTo(X0,FLOOR); ctx.lineTo(X1,FLOOR); ctx.lineTo(X1,150); ctx.stroke();
+  // surface of left (open to atmosphere)
+  ctx.strokeStyle="#3d8bff"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(X0,yL); ctx.lineTo(XM,yL); ctx.stroke();
+  ctx.fillStyle=muted; ctx.font="12px system-ui,sans-serif"; ctx.textAlign="left";
+  ctx.fillText("open to atmosphere",X0+8,Math.max(yL-8,140));
+  // membrane
+  ctx.strokeStyle=muted; ctx.lineWidth=3; ctx.setLineDash([8,6]); ctx.beginPath(); ctx.moveTo(XM,160); ctx.lineTo(XM,FLOOR); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle=ink; ctx.font="600 12px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText("membrane",XM,152);
+  // piston
+  var pw=X1-XM-6, py=yR-12;
+  ctx.fillStyle="#7a8794"; ctx.fillRect(XM+3,py,pw,12);
+  ctx.fillRect((XM+X1)/2-4,18,8,py-18);
+  var L=Math.min(8+st.P*0.9,100);
+  ctx.strokeStyle="#1f5fbf"; ctx.fillStyle="#1f5fbf"; ctx.lineWidth=4;
+  [0.25,0.5,0.75].forEach(function(f){ var xx=XM+3+pw*f; ctx.beginPath(); ctx.moveTo(xx,py-L-4); ctx.lineTo(xx,py-4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(xx-6,py-9); ctx.lineTo(xx,py-1); ctx.lineTo(xx+6,py-9); ctx.fill(); });
+  ctx.fillStyle="#1f5fbf"; ctx.font="600 13px system-ui,sans-serif"; ctx.textAlign="center";
+  ctx.fillText("P = "+st.P.toFixed(1)+" bar",(XM+X1)/2+60,Math.max(py-L-12,14));
+  // labels
+  ctx.fillStyle=ink; ctx.font="600 14px system-ui,sans-serif"; ctx.textAlign="center";
+  ctx.fillText("pure water",(X0+XM)/2,FLOOR+24); ctx.fillText("salt solution",(XM+X1)/2,FLOOR+24);
+  ctx.font="12px system-ui,sans-serif"; ctx.fillStyle=muted;
+  ctx.fillText("c = "+cl().toFixed(2)+" g/L",(X0+XM)/2,FLOOR+40); ctx.fillText("c = "+cr().toFixed(1)+" g/L",(XM+X1)/2,FLOOR+40);
+  // particles
+  var i,p;
+  for(i=0;i<parts.length;i++){ p=parts[i];
+    if(p.t==="w"){ ctx.fillStyle="#3d8bff"; ctx.beginPath(); ctx.arc(p.x,p.y,3.2,0,6.283); ctx.fill(); }
+    else { ctx.fillStyle="#e08a00"; ctx.beginPath(); ctx.arc(p.x,p.y,5.2,0,6.283); ctx.fill(); }
+    if(p.fl>0){ ctx.strokeStyle=ink; ctx.globalAlpha=p.fl; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(p.x,p.y,9*(1.5-p.fl),0,6.283); ctx.stroke(); ctx.globalAlpha=1; }
+  }
+  // net flow arrow
+  var f=flowNow, mag=Math.min(Math.abs(f)/0.05,1.3), ay=215;
+  if(Math.abs(f)>2e-4){
+    var dir=f>0?1:-1, col=f>0?"#1f5fbf":"#18803a", len=40+60*mag;
+    ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=3+8*mag;
+    ctx.beginPath(); ctx.moveTo(XM-dir*len/2,ay); ctx.lineTo(XM+dir*len/2-dir*12,ay); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(XM+dir*len/2,ay); ctx.lineTo(XM+dir*len/2-dir*18,ay-12); ctx.lineTo(XM+dir*len/2-dir*18,ay+12); ctx.fill();
+    ctx.font="600 12px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText("net water flow",XM,ay-22);
+  } else { ctx.fillStyle=muted; ctx.font="600 12px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText("no net flow",XM,215); }
+  if(m.stop){ ctx.fillStyle="#c4302b"; ctx.font="600 12px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText("piston at its stop",(XM+X1)/2+60,48); }
+}
+function drawChart(){
+  var W=chc.width,H=chc.height,ml=48,mr=14,mt=12,mb=30,pw=W-ml-mr,ph=H-mt-mb;
+  var ink=css("--ink"),muted=css("--muted"),grid=css("--rule");
+  cx2.clearRect(0,0,W,H);
+  if(hist.length<2) return;
+  var tmax=Math.max(30,hist[hist.length-1].t), tmin=Math.max(0,tmax-60);
+  var vis=hist.filter(function(h){return h.t>=tmin;});
+  var ym=0; vis.forEach(function(h){ym=Math.max(ym,h.pi,h.P);}); ym=Math.max(ym*1.15,10);
+  var X=function(tt){return ml+pw*(tt-tmin)/(tmax-tmin);}, Y=function(v){return mt+ph*(1-v/ym);};
+  cx2.strokeStyle=grid; cx2.lineWidth=1; cx2.fillStyle=muted; cx2.font="11px system-ui,sans-serif"; cx2.textAlign="right";
+  var step=ym>60?20:10, v;
+  for(v=0;v<=ym;v+=step){ cx2.beginPath(); cx2.moveTo(ml,Y(v)); cx2.lineTo(ml+pw,Y(v)); cx2.stroke(); cx2.fillText(v,ml-5,Y(v)+4); }
+  cx2.strokeStyle=muted; cx2.strokeRect(ml,mt,pw,ph);
+  cx2.textAlign="center"; cx2.fillText("time, s",ml+pw/2,H-6);
+  cx2.save(); cx2.translate(12,mt+ph/2); cx2.rotate(-Math.PI/2); cx2.fillText("bar",0,0); cx2.restore();
+  function line(key,col,dash,sc){ cx2.strokeStyle=col; cx2.lineWidth=2.4; cx2.setLineDash(dash||[]); cx2.beginPath();
+    vis.forEach(function(h,i){ var xx=X(h.t),yy=Y(h[key]*(sc||1)); if(i===0) cx2.moveTo(xx,yy); else cx2.lineTo(xx,yy); }); cx2.stroke(); cx2.setLineDash([]); }
+  line("P","#1f5fbf"); line("pi","#c62828"); line("c","#e08a00",[6,4],BETA);
+  cx2.font="12px system-ui,sans-serif"; cx2.textAlign="left";
+  cx2.fillStyle="#1f5fbf"; cx2.fillText("● applied P",ml+8,mt+16);
+  cx2.fillStyle="#c62828"; cx2.fillText("● osmotic π (net, across the membrane)",ml+90,mt+16);
+  cx2.fillStyle="#e08a00"; cx2.fillText("- - 0.77 × c (salt side)",ml+8,mt+32);
+}
+
+function readouts(){
+  var piE=piEff(), P=st.P, d=P-piE;
+  var s=$("status");
+  if(Math.abs(d)<0.6){ s.className="status s-eq"; s.textContent="Equilibrium: P ≈ π, no net flow"; }
+  else if(d<0){ s.className="status s-os"; s.textContent="Osmosis: π > P, water flows into the salt solution"; }
+  else { s.className="status s-ro"; s.textContent="Reverse osmosis: P > π, water is pushed out of the salt solution"; }
+  var mx=Math.max(100,P,piE);
+  $("bP").style.width=(100*P/mx)+"%"; $("bpi").style.width=(100*piE/mx)+"%";
+  $("vP").textContent=P.toFixed(1)+" bar"; $("vpi").textContent=piE.toFixed(1)+" bar";
+  $("nums").innerHTML='<dt>Net driving force P − π</dt><dd>'+(d>=0?'+':'')+d.toFixed(1)+' bar</dd>'
+   +'<dt>Salt-side concentration</dt><dd>'+cr().toFixed(1)+' g/L</dd>'
+   +'<dt>Permeate-side concentration</dt><dd>'+cl().toFixed(2)+' g/L</dd>'
+   +'<dt>Salt-side volume</dt><dd>'+(100*m.Vr/1.0).toFixed(0)+' % of start</dd>'
+   +'<dt>Water transferred</dt><dd>'+((m.Vr-1)*100>=0?'+':'')+((m.Vr-1)*100).toFixed(0)+' % of start volume</dd>';
+}
+function labels(){
+  $("oP").textContent=st.P.toFixed(1)+" bar"; $("oc0").textContent=st.c0+" g/L"; $("oR").textContent=st.R.toFixed(1)+" %";
+  $("oK").textContent=st.K.toFixed(1); $("ospd").textContent=st.spd+"×";
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min((now-last)/1000,0.05); last=now;
+  if(!st.paused){ var n=Math.max(1,Math.round(st.spd)); for(var k=0;k<n;k++) step(dt*st.spd/n); }
+  draw(); drawChart(); readouts();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- controls ---------- */
+["P","c0","R","K","spd"].forEach(function(id){ $(id).addEventListener("input",function(){ st[id]=+$(id).value; labels(); if(id==="c0") reset(); }); });
+$("pause").addEventListener("click",function(){ st.paused=!st.paused; $("pause").textContent=st.paused?"Resume":"Pause"; });
+$("reset").addEventListener("click",reset);
+function setAll(o){ for(var k in o){ st[k]=o[k]; $(k).value=o[k]; } labels(); reset(); }
+Array.prototype.forEach.call(document.querySelectorAll("[data-p]"),function(b){ b.addEventListener("click",function(){
+  var p=b.dataset.p, c=35, pi0=BETA*c;
+  if(p==="os") setAll({P:0,c0:c,R:100});
+  else if(p==="eq") setAll({P:Math.round(pi0*2)/2,c0:c,R:100});
+  else if(p==="ro") setAll({P:45,c0:c,R:100});
+  else if(p==="hi") setAll({P:90,c0:c,R:100});
+  else if(p==="leak") setAll({P:45,c0:c,R:90});
+});});
+labels(); reset(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

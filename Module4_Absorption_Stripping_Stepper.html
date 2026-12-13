@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Absorption and stripping: minimum L/V and stage stepping</title>
+<style>
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --navy:#1c3f6e; --chip:#e8edf3;
+  --ok:#18803a; --bad:#c4302b; --gold:#a87c00;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --navy:#9cc2f3; --chip:#202b38; --ok:#5ccf80; --bad:#ff8176; --gold:#e6b93e; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;padding:18px 16px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:2px 0 4px;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:95ch}
+.app{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,0.8fr);gap:16px;align-items:start}
+@media (max-width:950px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:4px}
+.split{display:grid;grid-template-columns:minmax(0,0.75fr) minmax(0,1.25fr);gap:12px}
+@media (max-width:760px){.split{grid-template-columns:minmax(0,1fr)}}
+.btn{font:inherit;font-size:13px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.btn.pri{background:var(--navy);color:var(--panel);border-color:var(--navy)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.seg{display:flex;border:1px solid var(--navy);border-radius:5px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1;font:inherit;font-size:13.5px;font-weight:500;border:0;background:transparent;color:var(--navy);padding:6px 8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel)}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:8px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.hide{display:none!important}
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+dl.nums dd.good{color:var(--ok);font-weight:600}dl.nums dd.big{font-size:16px;font-weight:600;color:var(--navy)}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+.warn{color:var(--bad);font-size:13px;margin:4px 0}
+.note{font-size:13.5px}.note p{margin:0 0 6px}.note b{color:var(--navy)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow">CHE 316 · Module 4 · Absorption and stripping</div>
+    <h1>Absorption and stripping: minimum L/V and stage stepping</h1>
+    <p>The operating line y<sub>j+1</sub> = (L/V)x<sub>j</sub> + [y<sub>1</sub> − (L/V)x<sub>0</sub>] and the equilibrium curve give the stages by stepping. The minimum liquid rate (absorber) or minimum gas rate (stripper) is where the operating line pinches on the equilibrium curve. The default case is your Example 4-2 (ammonia stripping, 6 stages, y = 1.414x).</p>
+  </div>
+  <div class="app">
+    <div class="panel">
+      <div class="card">
+        <div class="split">
+          <canvas id="cc" width="400" height="560"></canvas>
+          <canvas id="cx" width="780" height="560"></canvas>
+        </div>
+      </div>
+      <div class="card"><h2>Stages needed against how far the flow is above the minimum</h2><canvas id="cn" width="900" height="260"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="card">
+        <div class="row">
+          <button class="btn" data-p="ex42">Example 4-2 (stripper)</button>
+          <button class="btn" data-p="abs">Absorber demo</button>
+          <button class="btn" data-p="strN">Stripper: find N</button>
+        </div>
+        <div class="seg" id="modeseg">
+          <button data-m="abs" aria-pressed="false">Absorber</button>
+          <button data-m="strip" aria-pressed="true">Stripper</button>
+        </div>
+        <div class="seg" id="taskseg">
+          <button data-t="N" aria-pressed="false">Find N from the removal</button>
+          <button data-t="rem" aria-pressed="true">Given N: find the removal</button>
+        </div>
+        <div class="sl"><label for="m">Equilibrium slope m (y = m x)</label><output id="om"></output>
+          <input id="m" type="range" min="0.05" max="6" step="0.001" value="1.414"></div>
+        <div class="sl"><label for="pp">Curvature exponent p (1 = Henry's law)</label><output id="opp"></output>
+          <input id="pp" type="range" min="0.5" max="2" step="0.05" value="1">
+          <span class="sub">y = m·x·(x/x<sub>ref</sub>)<sup>p−1</sup>. Above 1 the curve steepens, below 1 it flattens.</span></div>
+        <div class="sl"><label for="x0" id="x0l">Liquid inlet x₀</label><output id="ox0"></output>
+          <input id="x0" type="range" min="0" max="0.02" step="0.0001" value="0.001"></div>
+        <div class="sl"><label for="yin" id="yinl">Gas inlet y<sub>N+1</sub></label><output id="oyin"></output>
+          <input id="yin" type="range" min="0" max="0.1" step="0.001" value="0"></div>
+        <div class="sl" id="remrow"><label for="rem">Target removal (%)</label><output id="orem"></output>
+          <input id="rem" type="range" min="50" max="99.9" step="0.1" value="95"></div>
+        <div class="sl" id="mulrow"><label for="mult" id="mull">L/V as a multiple of the minimum</label><output id="omult"></output>
+          <input id="mult" type="range" min="1.02" max="6" step="0.01" value="1.5"></div>
+        <div class="sl" id="Nrow"><label for="N">Number of stages N</label><output id="oN"></output>
+          <input id="N" type="range" min="1" max="20" step="1" value="6"></div>
+        <div class="sl" id="LVrow"><label for="LV">Liquid-to-gas ratio L/V (mol/mol)</label><output id="oLV"></output>
+          <input id="LV" type="range" min="0.05" max="10" step="0.001" value="0.701">
+          <span class="sub" id="LVsub"></span></div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn pri" id="step">Step</button>
+          <button class="btn" id="auto">Auto-play</button>
+          <button class="btn" id="all">Show all</button>
+          <button class="btn" id="clear">Clear</button>
+        </div>
+        <div class="warn hide" id="warn"></div>
+      </div>
+      <div class="card"><h2>Results</h2><dl class="nums" id="nums"></dl></div>
+      <div class="card note">
+        <h2>How to read it</h2>
+        <p><b>Operating line:</b> through (x₀, y₁) at the top and (x<sub>N</sub>, y<sub>N+1</sub>) at the bottom, with slope L/V. Absorber: it lies above the equilibrium curve. Stripper: it lies below.</p>
+        <p><b>Stepping from the top:</b> from (x₀, y₁) go across to the equilibrium curve (stage 1: y₁ in equilibrium with x₁), then to the operating line (y₂), and repeat until the gas composition reaches the inlet y<sub>N+1</sub>. The last stage is fractional.</p>
+        <p><b>Minimum rate:</b> for the absorber, (L/V)<sub>min</sub> is the steepest chord from (x₀, y₁) to the equilibrium curve up to x<sub>N</sub>* (in equilibrium with the inlet gas). For the stripper, (L/V)<sub>max</sub> (the minimum gas rate) is the shallowest chord from (x<sub>N</sub>, y<sub>N+1</sub>). For a straight equilibrium line this reduces to the usual expressions, and the pinch sits at the end where the gas or liquid leaves.</p>
+        <p><b>Kremser check</b> (straight equilibrium, p = 1): absorption A = L/(mV), stripping S = mV/L. The app computes the Kremser stages or the Kremser removal alongside the stepping.</p>
+        <p>Your Example 4-2 gives 30 scf air per lbm of water. With 379 scf/lbmol and 18.015 lb/lbmol that is V/L ≈ 1.426, so L/V ≈ 0.701 and S ≈ 2.02. If your lecture solution used another standard molar volume, adjust L/V.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var cc=$("cc"),gc=cc.getContext("2d"),cx=$("cx"),gx=cx.getContext("2d"),cn=$("cn"),gn=cn.getContext("2d");
+var S={mode:"strip",task:"rem",m:1.414,p:1,x0:0.001,yin:0,rem:95,mult:1.5,N:6,LV:1/(30/379/(1/18.015)),auto:false};
+var A=null, shown=0, REFX=1;
+
+function refx(){ var r=S.mode==="abs"?(S.m>0?S.yin/S.m:0.01):S.x0; return r>1e-9?r:0.001; }
+function eq(x){ if(x<=0) return 0; return S.m*x*Math.pow(x/REFX,S.p-1); }
+function xeq(y){ if(y<=0) return 0; var lo=0,hi=1,k,mid; if(eq(hi)<y) return hi; for(k=0;k<70;k++){ mid=(lo+hi)/2; if(eq(mid)<y) lo=mid; else hi=mid; } return (lo+hi)/2; }
+
+/* minimum liquid rate, absorber: line from (x0,y1) must stay above the curve up to x* */
+function absMin(y1){
+  var xs=xeq(S.yin), best=-1e9,bx=null,i,x,g;
+  if(xs<=S.x0+1e-12) return null;
+  for(i=1;i<=500;i++){ x=S.x0+(xs-S.x0)*i/500; g=(eq(x)-y1)/(x-S.x0); if(g>best){best=g;bx=x;} }
+  return {LV:best,x:bx,y:eq(bx)};
+}
+/* minimum gas rate, stripper: line from (xN,yin) must stay below the curve up to x0 */
+function stripMax(xN){
+  var best=1e9,bx=null,i,x,g;
+  if(S.x0<=xN+1e-12) return null;
+  for(i=1;i<=500;i++){ x=xN+(S.x0-xN)*i/500; g=(eq(x)-S.yin)/(x-xN); if(g<best){best=g;bx=x;} }
+  return {LV:best,x:bx,y:eq(bx)};
+}
+function steps(y1,LV){
+  var abs=S.mode==="abs", pts=[[S.x0,y1]], stg=[], y=y1, j=0, N=Infinity, done=false;
+  while(j<200){
+    var x=xeq(y); j++; pts.push([x,y]); stg.push({n:j,x:x,y:y});
+    var yn=y+LV*(x-S.x0);
+    if(abs){ if(yn>=S.yin){ N=j-1+(S.yin-y)/(yn-y); pts.push([x,S.yin]); done=true; break; } if(yn<=y+1e-15) break; }
+    else { if(yn<=S.yin){ N=j-1+(y-S.yin)/(y-yn); pts.push([x,S.yin]); done=true; break; } if(yn>=y-1e-15) break; }
+    pts.push([x,yn]); y=yn;
+  }
+  return {pts:pts,stages:stg,N:N,done:done};
+}
+function yAfter(y1,LV,n){ var y=y1,j; for(j=0;j<n;j++){ var x=xeq(y); y=y+LV*(x-S.x0); } return y; }
+function solveY1(n,LV){
+  var abs=S.mode==="abs", lo,hi,k,mid;
+  if(abs){ lo=0; hi=S.yin; } else { lo=S.yin; hi=S.yin+LV*S.x0; }
+  if(!abs&&yAfter(hi,LV,n)<S.yin) return hi;
+  for(k=0;k<80;k++){ mid=(lo+hi)/2; if(yAfter(mid,LV,n)<S.yin) lo=mid; else hi=mid; }
+  return (lo+hi)/2;
+}
+function nFor(LVmult){
+  var abs=S.mode==="abs", LV, y1, r, st;
+  if(abs){ y1=S.yin*(1-S.rem/100); r=absMin(y1); if(!r) return null; LV=LVmult*r.LV; }
+  else { var xN=S.x0*(1-S.rem/100); r=stripMax(xN); if(!r) return null; LV=r.LV/LVmult; y1=S.yin+LV*(S.x0-xN); }
+  st=steps(y1,LV); return st.done?st.N:null;
+}
+function analyse(){
+  var abs=S.mode==="abs", R={ok:true,warn:""}, LV,y1,xN,r,st;
+  REFX=refx();
+  if(S.task==="N"){
+    if(abs){ y1=S.yin*(1-S.rem/100); r=absMin(y1); if(!r){R.ok=false;R.warn="No driving force: the liquid inlet is already in equilibrium with the inlet gas or beyond.";return R;} R.min=r; R.LVmin=r.LV; LV=S.mult*r.LV; xN=S.x0+(S.yin-y1)/LV; }
+    else { xN=S.x0*(1-S.rem/100); r=stripMax(xN); if(!r){R.ok=false;R.warn="Set x₀ above the target outlet.";return R;} R.min=r; R.LVmax=r.LV; LV=r.LV/S.mult; y1=S.yin+LV*(S.x0-xN); }
+  } else {
+    LV=S.LV; y1=solveY1(S.N,LV);
+    if(abs){ xN=S.x0+(S.yin-y1)/LV; r=absMin(y1); R.min=r; R.LVmin=r?r.LV:null; }
+    else { xN=S.x0-(y1-S.yin)/LV; r=xN>=0&&xN<S.x0?stripMax(xN):null; R.min=r; R.LVmax=r?r.LV:null; }
+  }
+  st=steps(y1,LV);
+  R.LV=LV; R.y1=y1; R.xN=xN; R.st=st;
+  R.rem=abs?100*(S.yin-y1)/S.yin:100*(S.x0-xN)/S.x0;
+  if(!st.done) R.warn="The stepping pinches before reaching the inlet gas composition: more flow is needed.";
+  // Kremser check for straight equilibrium
+  if(Math.abs(S.p-1)<1e-9){
+    var m=S.m, K={};
+    if(abs){ var Af=LV/m, y1s=m*S.x0;
+      K.factor=Af; K.name="A = L/(mV)";
+      if(S.task==="N"){ K.N=Math.abs(Af-1)<1e-6?(S.yin-y1)/(y1-y1s):Math.log((1-1/Af)*((S.yin-y1s)/(y1-y1s))+1/Af)/Math.log(Af); }
+      else { var n=S.N; K.y1=S.yin-(S.yin-y1s)*((Math.pow(Af,n+1)-Af)/(Math.pow(Af,n+1)-1)); K.rem=100*(S.yin-K.y1)/S.yin; } }
+    else { var Sf=m/LV, xNs=S.yin/m; K.factor=Sf; K.name="S = mV/L";
+      if(S.task==="N"){ K.N=Math.abs(Sf-1)<1e-6?(S.x0-xN)/(xN-xNs):Math.log((1-1/Sf)*((S.x0-xNs)/(xN-xNs))+1/Sf)/Math.log(Sf); }
+      else { var n2=S.N; K.xN=S.x0-(S.x0-xNs)*((Math.pow(Sf,n2+1)-Sf)/(Math.pow(Sf,n2+1)-1)); K.rem=100*(S.x0-K.xN)/S.x0; } }
+    R.K=K;
+  }
+  return R;
+}
+
+/* ---------- drawing ---------- */
+function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function poly(g,pts,col,w,dash){ g.strokeStyle=col; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0) g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,col,sq){ g.fillStyle=col; if(sq) g.fillRect(x-r,y-r,2*r,2*r); else { g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); } }
+function nice(r,n){ var raw=r/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p; return (f<1.5?1:f<3?2:f<7?5:10)*p; }
+function tf(v){ return Number(v.toPrecision(3)).toString(); }
+
+function drawXY(){
+  var W=780,H=560,ml=70,mr=150,mt=14,mb=46,pw=W-ml-mr,ph=H-mt-mb, ink=css("--ink"), muted=css("--muted"), grid=css("--rule"), g=gx, abs=S.mode==="abs";
+  g.clearRect(0,0,W,H);
+  if(!A||!A.ok){ g.fillStyle=muted; g.font="14px system-ui,sans-serif"; g.textAlign="center"; g.fillText(A&&A.warn?A.warn:"Adjust the specifications",W/2,H/2); return; }
+  var st=A.st, xm=Math.max(S.x0,A.xN,0), ym=Math.max(S.yin,A.y1);
+  st.pts.forEach(function(p){ xm=Math.max(xm,p[0]); ym=Math.max(ym,p[1]); });
+  if(A.min){ xm=Math.max(xm,A.min.x); ym=Math.max(ym,A.min.y); }
+  xm=xm*1.12||0.01; ym=ym*1.12||0.01;
+  var X=function(v){return ml+pw*v/xm;}, Y=function(v){return mt+ph*(1-v/ym);}, v, xs=nice(xm,8), ys=nice(ym,8);
+  g.font="11px system-ui,sans-serif"; g.lineWidth=1; g.strokeStyle=grid; g.fillStyle=muted;
+  for(v=0;v<=xm*1.0001;v+=xs){ g.beginPath(); g.moveTo(X(v),mt); g.lineTo(X(v),mt+ph); g.stroke(); g.textAlign="center"; g.fillText(tf(v),X(v),mt+ph+14); }
+  for(v=0;v<=ym*1.0001;v+=ys){ g.beginPath(); g.moveTo(ml,Y(v)); g.lineTo(ml+pw,Y(v)); g.stroke(); g.textAlign="right"; g.fillText(tf(v),ml-5,Y(v)+4); }
+  g.strokeStyle=muted; g.strokeRect(ml,mt,pw,ph); g.fillStyle=ink; g.font="12px system-ui,sans-serif"; g.textAlign="center"; g.fillText("x, solute in the liquid (mole fraction)",ml+pw/2,H-8);
+  g.save(); g.translate(14,mt+ph/2); g.rotate(-Math.PI/2); g.fillText("y, solute in the gas (mole fraction)",0,0); g.restore();
+  g.save(); g.beginPath(); g.rect(ml,mt,pw,ph); g.clip();
+  var pts=[],i; for(i=0;i<=120;i++){ var x=xm*i/120; pts.push([X(x),Y(eq(x))]); } poly(g,pts,"#1f5fbf",2.8);
+  // minimum line
+  if(A.min){
+    if(abs) poly(g,[[X(S.x0),Y(A.y1)],[X(A.min.x),Y(A.min.y)],[X(xm),Y(A.y1+(A.LVmin)*(xm-S.x0))]],"#a87c00",1.8,[6,4]);
+    else poly(g,[[X(A.xN),Y(S.yin)],[X(A.min.x),Y(A.min.y)],[X(xm),Y(S.yin+(A.LVmax)*(xm-A.xN))]],"#a87c00",1.8,[6,4]);
+  }
+  // operating line
+  poly(g,[[X(S.x0),Y(A.y1)],[X(A.xN),Y(S.yin)]],"#c62828",2.8);
+  // steps
+  var n=Math.min(shown*2+(shown>0?0:0),st.pts.length-1), sp=st.pts.slice(0,n+1).map(function(p){return [X(p[0]),Y(p[1])];});
+  if(sp.length>1) poly(g,sp,"#1a7f37",2.4);
+  for(i=1;i<=Math.min(shown,st.stages.length);i++){ var s=st.stages[i-1]; dot(g,X(s.x),Y(s.y),4.5,"#1a7f37"); g.fillStyle=ink; g.font="600 11px system-ui,sans-serif"; g.textAlign="left"; g.fillText(i,X(s.x)+6,Y(s.y)+(abs?14:-6)); }
+  dot(g,X(S.x0),Y(A.y1),5.5,"#c62828",true); dot(g,X(A.xN),Y(S.yin),5.5,"#c62828",true);
+  if(A.min) dot(g,X(A.min.x),Y(A.min.y),6,"#a87c00");
+  g.restore();
+  g.fillStyle=ink; g.font="600 11px system-ui,sans-serif"; g.textAlign="left";
+  g.fillText("top: (x₀, y₁)",Math.min(X(S.x0)+8,ml+pw-80),Y(A.y1)-8); g.fillText("bottom: (x_N, y_N+1)",Math.min(X(A.xN)+8,ml+pw-100),Y(S.yin)+(abs?-8:16));
+  if(A.min){ g.fillStyle="#a87c00"; g.fillText("pinch",X(A.min.x)+8,Y(A.min.y)+(abs?16:-8)); }
+  // legend on the right
+  var lx=ml+pw+14, ly=mt+24; g.font="600 12px system-ui,sans-serif";
+  g.fillStyle="#1f5fbf"; g.fillText("— equilibrium",lx,ly); g.fillStyle="#c62828"; g.fillText("— operating line",lx,ly+16); g.fillStyle="#a87c00"; g.fillText("- - minimum line",lx,ly+32); g.fillStyle="#1a7f37"; g.fillText("— stages",lx,ly+48);
+}
+function drawCol(){
+  var W=400,H=560,g=gc, ink=css("--ink"), muted=css("--muted"), abs=S.mode==="abs";
+  g.clearRect(0,0,W,H);
+  if(!A||!A.ok) return;
+  var st=A.st, Nint=st.done?Math.ceil(st.N-1e-9):st.stages.length, cap=Math.max(1,Math.min(Nint,40)), cx0=140,cw=130,top=80,bot=480,th=(bot-top)/cap, shownN=Math.min(shown,st.stages.length), i;
+  g.strokeStyle=ink; g.lineWidth=3; g.strokeRect(cx0,top,cw,bot-top);
+  for(i=0;i<cap;i++){ var y0=top+i*th, on=i<shownN, s=st.stages[Math.min(i,st.stages.length-1)];
+    if(on){ g.fillStyle="rgba(26,127,55,0.20)"; g.fillRect(cx0+1,y0+1,cw-2,th-1); }
+    g.strokeStyle=on?"#1a7f37":muted; g.lineWidth=on?2:1; g.beginPath(); g.moveTo(cx0,y0+th); g.lineTo(cx0+cw,y0+th); g.stroke();
+    if(on&&th>11){ g.fillStyle=ink; g.font="10px system-ui,sans-serif"; g.textAlign="center"; g.fillText((i+1)+"  x="+tf(s.x),cx0+cw/2,y0+th/2+3); } }
+  var Vb=100, Lb=A.LV*Vb;
+  // liquid in (top left), gas out (top right), gas in (bottom left? right), liquid out (bottom left)
+  function arrow(x1,y1,x2,y2,col){ g.strokeStyle=col; g.fillStyle=col; g.lineWidth=3; g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); var dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy)||1; dx/=l; dy/=l; g.beginPath(); g.moveTo(x2,y2); g.lineTo(x2-dx*11-dy*6,y2-dy*11+dx*6); g.lineTo(x2-dx*11+dy*6,y2-dy*11-dx*6); g.fill(); }
+  arrow(40,top+24,cx0,top+24,"#1f5fbf"); g.fillStyle="#1f5fbf"; g.font="600 11px system-ui,sans-serif"; g.textAlign="left"; g.fillText("liquid in  L = "+Lb.toFixed(1),6,top+8); g.font="11px system-ui,sans-serif"; g.fillText("x₀ = "+tf(S.x0),6,top+44);
+  arrow(cx0+cw/2,top,cx0+cw/2,34,"#c62828"); g.fillStyle="#c62828"; g.font="600 11px system-ui,sans-serif"; g.textAlign="left"; g.fillText("gas out  V = "+Vb.toFixed(0),cx0+cw/2+10,28); g.font="11px system-ui,sans-serif"; g.fillText("y₁ = "+tf(A.y1),cx0+cw/2+10,44);
+  arrow(W-30,bot-24,cx0+cw,bot-24,"#c62828"); g.fillStyle="#c62828"; g.textAlign="right"; g.font="600 11px system-ui,sans-serif"; g.fillText("gas in",W-8,bot-44); g.font="11px system-ui,sans-serif"; g.fillText("y_N+1 = "+tf(S.yin),W-8,bot-30);
+  arrow(cx0+cw/2,bot,cx0+cw/2,bot+40,"#1f5fbf"); g.fillStyle="#1f5fbf"; g.textAlign="left"; g.font="600 11px system-ui,sans-serif"; g.fillText("liquid out",cx0+cw/2+10,bot+30); g.font="11px system-ui,sans-serif"; g.fillText("x_N = "+tf(A.xN),cx0+cw/2+10,bot+46);
+  g.fillStyle=muted; g.textAlign="left"; g.font="11px system-ui,sans-serif"; g.fillText((abs?"Absorber":"Stripper")+", basis V = 100"+(Nint>cap?"  (first "+cap+" of "+Nint+" stages drawn)":""),6,H-8);
+}
+function drawN(){
+  var g=gn,W=900,H=260,ml=60,mr=16,mt=12,mb=40,pw=W-ml-mr,ph=H-mt-mb, ink=css("--ink"), muted=css("--muted"), grid=css("--rule"), i, v;
+  g.clearRect(0,0,W,H);
+  if(!A||!A.ok||!A.min){ return; }
+  var mults=[],Ns=[],ymax=0; for(i=0;i<=40;i++){ var mu=1.03+(6-1.03)*i/40; mults.push(mu); var n=nFor(mu); Ns.push(n); if(n!==null) ymax=Math.max(ymax,n); }
+  ymax=Math.min(Math.max(ymax,4),40);
+  var X=function(mu){return ml+pw*(mu-1)/5;}, Y=function(n){return mt+ph*(1-Math.min(n,ymax)/ymax);}, ys=nice(ymax,6);
+  g.font="11px system-ui,sans-serif"; g.lineWidth=1; g.strokeStyle=grid; g.fillStyle=muted;
+  for(v=1;v<=6.001;v+=1){ g.beginPath(); g.moveTo(X(v),mt); g.lineTo(X(v),mt+ph); g.stroke(); g.textAlign="center"; g.fillText(v.toFixed(0),X(v),mt+ph+14); }
+  for(v=0;v<=ymax*1.0001;v+=ys){ g.beginPath(); g.moveTo(ml,Y(v)); g.lineTo(ml+pw,Y(v)); g.stroke(); g.textAlign="right"; g.fillText(tf(v),ml-5,Y(v)+4); }
+  g.strokeStyle=muted; g.strokeRect(ml,mt,pw,ph); g.fillStyle=ink; g.font="12px system-ui,sans-serif"; g.textAlign="center";
+  g.fillText(abs()?"L/V as a multiple of (L/V)min":"V/L as a multiple of (V/L)min",ml+pw/2,H-6); g.save(); g.translate(14,mt+ph/2); g.rotate(-Math.PI/2); g.fillText("stages N",0,0); g.restore();
+  var pts=[]; mults.forEach(function(mu,k){ if(Ns[k]!==null) pts.push([X(mu),Y(Ns[k])]); }); poly(g,pts,"#1f5fbf",2.6);
+  var curMult=S.task==="N"?S.mult:(A.min?(abs()?A.LV/A.LVmin:A.LVmax/A.LV):null), curN=A.st.done?A.st.N:null;
+  if(curMult&&curMult>=1&&curMult<=6&&curN!==null) dot(g,X(curMult),Y(curN),7,"#c62828");
+  g.fillStyle=muted; g.font="11px system-ui,sans-serif"; g.textAlign="left"; g.fillText("N grows without limit as the flow approaches the minimum (multiple = 1)",ml+10,mt+16);
+}
+function abs(){ return S.mode==="abs"; }
+function readouts(){
+  var w=$("warn"), a=abs();
+  w.textContent=A&&A.warn?A.warn:""; w.classList.toggle("hide",!(A&&A.warn));
+  if(!A||!A.ok){ $("nums").innerHTML=""; return; }
+  var st=A.st, h='';
+  h+='<div class="hd">Flow and removal</div>';
+  h+='<dt>Operating L/V</dt><dd class="big">'+A.LV.toFixed(4)+'</dd>';
+  if(!a) h+='<dt>V/L (gas per liquid)</dt><dd>'+(1/A.LV).toFixed(3)+'</dd>';
+  if(A.min){ h+= a?('<dt>Minimum (L/V)<sub>min</sub></dt><dd>'+A.LVmin.toFixed(4)+'</dd><dt>Operating ÷ minimum</dt><dd>'+(A.LV/A.LVmin).toFixed(2)+'</dd>')
+                  :('<dt>Maximum L/V (minimum gas rate)</dt><dd>'+A.LVmax.toFixed(4)+'</dd><dt>Minimum V/L</dt><dd>'+(1/A.LVmax).toFixed(3)+'</dd><dt>Gas rate ÷ minimum</dt><dd>'+(A.LVmax/A.LV).toFixed(2)+'</dd>'); }
+  h+='<dt>Removal</dt><dd class="big">'+A.rem.toFixed(2)+' %</dd>';
+  h+='<dt>Exit gas y₁</dt><dd>'+A.y1.toExponential(3)+'</dd><dt>Exit liquid x<sub>N</sub></dt><dd>'+A.xN.toExponential(3)+'</dd>';
+  h+='<div class="hd">Stages</div>';
+  h+='<dt>Stages by stepping</dt><dd class="big">'+(st.done?st.N.toFixed(2):'pinched')+'</dd>';
+  if(S.task==="rem") h+='<dt>Stages specified</dt><dd>'+S.N+'</dd>';
+  if(A.K){ h+='<dt>Kremser '+A.K.name+'</dt><dd>'+A.K.factor.toFixed(3)+'</dd>';
+    if(S.task==="N") h+='<dt>Kremser N (analytical)</dt><dd class="good">'+(isFinite(A.K.N)?A.K.N.toFixed(2):'–')+'</dd>';
+    else h+='<dt>Kremser removal (analytical)</dt><dd class="good">'+A.K.rem.toFixed(2)+' %</dd><dt>Kremser '+(a?'y₁':'x<sub>N</sub>')+'</dt><dd>'+(a?A.K.y1:A.K.xN).toExponential(3)+'</dd>'; }
+  if(!a){ var scf=(1/A.LV)*(1/18.015)*379; h+='<div class="hd">If the liquid is water</div><dt>Gas rate in scf air per lbm water (379 scf/lbmol)</dt><dd>'+scf.toFixed(1)+'</dd>'; }
+  h+='<dt>Steps shown</dt><dd>'+Math.min(shown,st.stages.length)+' of '+st.stages.length+'</dd>';
+  $("nums").innerHTML=h;
+}
+function labels(){
+  var a=abs();
+  $("om").textContent=S.m.toFixed(3); $("opp").textContent=S.p.toFixed(2); $("ox0").textContent=tf(S.x0); $("oyin").textContent=tf(S.yin); $("orem").textContent=S.rem.toFixed(1)+" %";
+  $("omult").textContent=S.mult.toFixed(2)+"×"; $("oN").textContent=S.N; $("oLV").textContent=S.LV.toFixed(3);
+  $("x0l").textContent=a?"Liquid inlet x₀ (solvent)":"Liquid inlet x₀ (solute-laden)"; $("yinl").innerHTML=a?"Gas inlet y<sub>N+1</sub> (solute-laden)":"Gas inlet y<sub>N+1</sub> (stripping gas)";
+  $("mull").textContent=a?"L/V as a multiple of the minimum":"V/L as a multiple of the minimum";
+  $("remrow").classList.toggle("hide",S.task!=="N"); $("mulrow").classList.toggle("hide",S.task!=="N");
+  $("Nrow").classList.toggle("hide",S.task!=="rem"); $("LVrow").classList.toggle("hide",S.task!=="rem");
+  $("LVsub").textContent=a?"Absorber: more liquid per mole of gas removes more solute.":"Stripper: Example 4-2 is V/L ≈ 1.426, so L/V ≈ 0.701.";
+  Array.prototype.forEach.call($("modeseg").querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",b.dataset.m===S.mode);});
+  Array.prototype.forEach.call($("taskseg").querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",b.dataset.t===S.task);});
+  $("auto").textContent=S.auto?"Stop":"Auto-play";
+}
+function recompute(keep){ labels(); A=analyse(); if(!keep) shown=0; if(A&&A.ok) shown=Math.min(shown,A.st.stages.length); redraw(); }
+function redraw(){ drawXY(); drawCol(); drawN(); readouts(); }
+
+var NUM={m:"m",pp:"p",x0:"x0",yin:"yin",rem:"rem",mult:"mult",N:"N",LV:"LV"};
+Object.keys(NUM).forEach(function(id){ $(id).addEventListener("input",function(){ S[NUM[id]]=+$(id).value; recompute(true); }); });
+Array.prototype.forEach.call($("modeseg").querySelectorAll("button"),function(b){ b.addEventListener("click",function(){ S.mode=b.dataset.m; recompute(false); }); });
+Array.prototype.forEach.call($("taskseg").querySelectorAll("button"),function(b){ b.addEventListener("click",function(){ S.task=b.dataset.t; recompute(false); }); });
+function setAll(o){ for(var k in o){ S[k]=o[k]; var id=k==="p"?"pp":k; if($(id)) $(id).value=o[k]; } recompute(false); }
+Array.prototype.forEach.call(document.querySelectorAll("[data-p]"),function(b){ b.addEventListener("click",function(){
+  var p=b.dataset.p, LV42=1/((30/379)/(1/18.015));
+  if(p==="ex42") setAll({mode:"strip",task:"rem",m:1.414,p:1,x0:0.001,yin:0,N:6,LV:LV42});
+  else if(p==="strN") setAll({mode:"strip",task:"N",m:1.414,p:1,x0:0.001,yin:0,rem:99,mult:1.5});
+  else setAll({mode:"abs",task:"N",m:0.8,p:1,x0:0,yin:0.02,rem:95,mult:1.5,N:6,LV:1.2}); }); });
+$("step").addEventListener("click",function(){ if(A&&A.ok&&shown<A.st.stages.length){ shown++; redraw(); } });
+$("all").addEventListener("click",function(){ if(A&&A.ok){ shown=A.st.stages.length; redraw(); } });
+$("clear").addEventListener("click",function(){ shown=0; S.auto=false; labels(); redraw(); });
+$("auto").addEventListener("click",function(){ S.auto=!S.auto; if(S.auto&&A&&A.ok&&shown>=A.st.stages.length) shown=0; labels(); });
+var last=performance.now(), acc=0;
+function loop(now){ var dt=(now-last)/1000; last=now; if(S.auto&&A&&A.ok){ acc+=dt; if(acc>0.6){ acc=0; if(shown<A.st.stages.length){ shown++; redraw(); } else { S.auto=false; labels(); } } } requestAnimationFrame(loop); }
+recompute(false); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

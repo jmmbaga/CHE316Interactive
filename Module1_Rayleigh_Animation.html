@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rayleigh (simple batch) distillation: animated</title>
+<style>
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --navy:#1c3f6e; --chip:#e8edf3;
+  --ok:#18803a; --bad:#c4302b; --gold:#a87c00;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --navy:#9cc2f3; --chip:#202b38; --ok:#5ccf80; --bad:#ff8176; --gold:#e6b93e; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;padding:18px 16px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:2px 0 4px;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:95ch}
+.app{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,0.8fr);gap:16px;align-items:start}
+@media (max-width:950px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.btn{font:inherit;font-size:13px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.btn.pri{background:var(--navy);color:var(--panel);border-color:var(--navy)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.seg{display:flex;border:1px solid var(--navy);border-radius:5px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1;font:inherit;font-size:13.5px;font-weight:500;border:0;background:transparent;color:var(--navy);padding:6px 8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel)}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:8px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--navy)}
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+dl.nums dd.good{color:var(--ok);font-weight:600}dl.nums dd.big{font-size:16px;font-weight:600;color:var(--navy)}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+.note{font-size:13.5px}.note p{margin:0 0 6px}.note b{color:var(--navy)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+.key i{display:inline-block;border-radius:50%;vertical-align:middle;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow">CHE 316 · Module 1 · Batch distillation</div>
+    <h1>Rayleigh (simple batch) distillation, animated</h1>
+    <p>A pot of liquid is boiled and the vapour is condensed and collected. The vapour is always richer in the light component than the pot, so the pot gets heavier and its temperature climbs, while the distillate collected so far has an average composition between the first and the latest drop. Rayleigh: ln(W₀/W) = ∫ dx/(y − x).</p>
+  </div>
+  <div class="app">
+    <div class="panel">
+      <div class="card">
+        <canvas id="cv" width="760" height="420"></canvas>
+        <div class="key"><span><i id="k1" style="width:9px;height:9px"></i><span id="n1"></span></span><span><i id="k2" style="width:12px;height:12px"></i><span id="n2"></span></span><span>particles that leave the pot are drawn with the vapour composition</span></div>
+      </div>
+      <div class="two">
+        <div class="card"><h2>x–y diagram: how the pot composition moves</h2><canvas id="c1" width="480" height="360"></canvas></div>
+        <div class="card"><h2>Composition against fraction distilled</h2><canvas id="c2" width="480" height="360"></canvas></div>
+      </div>
+      <div class="card"><h2>Pot temperature against fraction distilled</h2><canvas id="c3" width="900" height="230"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="card">
+        <div class="seg" id="sysseg">
+          <button data-s="BT" aria-pressed="true">Benzene / toluene</button>
+          <button data-s="EW" aria-pressed="false">Ethanol / water</button>
+        </div>
+        <div class="row">
+          <button class="btn" data-p="bt">Benzene/toluene, x₀ = 0.5</button>
+          <button class="btn" data-p="ew">Ethanol/water, x₀ = 0.3</button>
+          <button class="btn" data-p="id">Same, ideal</button>
+        </div>
+        <div class="sl"><label for="x0" id="xl">Initial pot composition, x₀</label><output id="ox0"></output>
+          <input id="x0" type="range" min="0.05" max="0.95" step="0.01" value="0.5"></div>
+        <div class="sl"><label for="ni">Non-ideality (0 = ideal, 1 = literature)</label><output id="oni"></output>
+          <input id="ni" type="range" min="0" max="1.5" step="0.05" value="0"></div>
+        <div class="sl"><label for="P">Pressure (kPa)</label><output id="oP"></output>
+          <input id="P" type="range" min="20" max="300" step="1" value="101.3"></div>
+        <div class="sl"><label for="phi">Distilled so far, D/W₀ (drag to scrub)</label><output id="ophi"></output>
+          <input id="phi" type="range" min="0" max="0.95" step="0.005" value="0"></div>
+        <div class="sl"><label for="spd">Boil-off speed</label><output id="ospd"></output>
+          <input id="spd" type="range" min="0.5" max="4" step="0.5" value="1.5"></div>
+        <div class="row" style="margin-top:4px">
+          <button class="btn pri" id="pause">Pause</button>
+          <button class="btn" id="reset">Restart</button>
+        </div>
+      </div>
+      <div class="card"><h2>State of the batch</h2><dl class="nums" id="nums"></dl></div>
+      <div class="card note">
+        <h2>What you are seeing</h2>
+        <p><b>Material balance:</b> W<sub>0</sub>x<sub>0</sub> = Wx + D x̄<sub>D</sub>. Differentiating, W dx = (y − x) dW, so the pot follows dx/dφ = (x − y)/(1 − φ), with φ = D/W₀. The app integrates this with a Runge–Kutta step.</p>
+        <p><b>Not at equilibrium with the distillate:</b> y is the vapour in equilibrium with the pot now, not with the distillate in the receiver. The receiver mixes everything collected.</p>
+        <p><b>Against a single flash</b> (dashed) at the same distilled fraction: the batch gives a richer first cut, and the cumulative distillate x̄<sub>D</sub> stays purer than the flash product only while the pot keeps its light component.</p>
+        <p><b>Ethanol/water:</b> the distillate approaches the azeotrope. Batch distillation cannot go past it.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var cv=$("cv"),ctx=cv.getContext("2d"),c1=$("c1"),g1=c1.getContext("2d"),c2=$("c2"),g2=c2.getContext("2d"),c3=$("c3"),g3=c3.getContext("2d");
+var SYS={
+  EW:{n1:"ethanol",n2:"water",A1:[8.20417,1642.89,230.300],A2:[8.07131,1730.63,233.426],model:"vanlaar",par:[1.6798,0.9227]},
+  BT:{n1:"benzene",n2:"toluene",A1:[6.90565,1211.033,220.790],A2:[6.95464,1344.8,219.482],model:"margules",par:1.2}
+};
+function ps(A,T){ return Math.pow(10,A[0]-A[1]/(T+A[2]))*0.133322; }
+function gamK(x,key,s){ var d=SYS[key], x1=x, x2=1-x; if(s<=0) return [1,1];
+  if(d.model==="margules"){ var A=d.par*s; return [Math.exp(A*x2*x2),Math.exp(A*x1*x1)]; }
+  var a=d.par[0]*s, b=d.par[1]*s, den=a*x1+b*x2; if(den<=0) return [1,1];
+  return [Math.exp(a*Math.pow(b*x2/den,2)),Math.exp(b*Math.pow(a*x1/den,2))]; }
+function Pbub(x,T,key,s){ var d=SYS[key], g=gamK(x,key,s); return x*g[0]*ps(d.A1,T)+(1-x)*g[1]*ps(d.A2,T); }
+function yAt(x,T,key,s){ var d=SYS[key], g=gamK(x,key,s), p=Pbub(x,T,key,s); return p>0?x*g[0]*ps(d.A1,T)/p:x; }
+function bubT(x,P,key,s){ var lo=-20,hi=250,k,T; for(k=0;k<50;k++){ T=(lo+hi)/2; if(Pbub(x,T,key,s)>P) hi=T; else lo=T; } return (lo+hi)/2; }
+function yEq(x){ var T=bubT(x,S.P,S.key,S.s); return yAt(x,T,S.key,S.s); }
+function xOfY(yv,P,key,s){ var lo=0,hi=1,k,x; for(k=0;k<40;k++){ x=(lo+hi)/2; var t=bubT(x,P,key,s); if(yAt(x,t,key,s)<yv) lo=x; else hi=x; } return (lo+hi)/2; }
+function flash(T,P,z,key,s){
+  var N=160,i,x0,x1,g0,g1_,roots=[],k, f=function(x){return Pbub(x,T,key,s)-P;};
+  g0=f(0.0005);
+  for(i=1;i<=N;i++){ x1=0.0005+0.999*i/N; x0=0.0005+0.999*(i-1)/N; g1_=f(x1);
+    if(g0*g1_<0){ var lo=x0,hi=x1,m; for(k=0;k<40;k++){ m=(lo+hi)/2; if(f(m)*g0>0) lo=m; else hi=m; } roots.push((lo+hi)/2); } g0=g1_; }
+  for(i=0;i<roots.length;i++){ var xr=roots[i], yr=yAt(xr,T,key,s), l2=Math.min(xr,yr), h2=Math.max(xr,yr);
+    if(Math.abs(yr-xr)>1e-6&&z>l2&&z<h2) return {state:"two",V:(z-xr)/(yr-xr),x:xr,y:yr}; }
+  if(Pbub(z,T,key,s)<=P) return {state:"liquid",V:0,x:z,y:yAt(z,T,key,s)};
+  return {state:"vapour",V:1,x:xOfY(z,P,key,s),y:z};
+}
+function flashY(z,V){
+  var tb=bubT(z,S.P,S.key,S.s), td=bubT(xOfY(z,S.P,S.key,S.s),S.P,S.key,S.s), lo=Math.min(tb,td)-0.001, hi=Math.max(tb,td)+0.001, T,k;
+  for(k=0;k<30;k++){ T=(lo+hi)/2; if(flash(T,S.P,z,S.key,S.s).V<V) lo=T; else hi=T; }
+  return flash((lo+hi)/2,S.P,z,S.key,S.s).y;
+}
+
+var S={key:"BT",s:0,P:101.3,x0:0.5,spd:1.5,paused:false};
+var TR=[], FL=[], phi=0, phiEnd=0.95;
+function rebuild(){
+  var h=0.005,x=S.x0,p=0,i,k1,k2,k3,k4,f=function(xx,pp){ return (xx-yEq(Math.min(Math.max(xx,1e-4),1-1e-4)))/(1-pp); };
+  TR=[];
+  function rec(p,x){ var xc=Math.min(Math.max(x,1e-4),1-1e-4), T=bubT(xc,S.P,S.key,S.s), y=yAt(xc,T,S.key,S.s); TR.push({p:p,x:xc,y:y,T:T,xd:p>0?(S.x0-(1-p)*xc)/p:y}); }
+  rec(0,x);
+  while(p<0.95-1e-9){
+    k1=f(x,p); k2=f(x+0.5*h*k1,p+0.5*h); k3=f(x+0.5*h*k2,p+0.5*h); k4=f(x+h*k3,p+h);
+    x+=h*(k1+2*k2+2*k3+k4)/6; p+=h; if(x<1e-3){ x=1e-3; rec(p,x); break; } rec(p,x);
+  }
+  phiEnd=TR[TR.length-1].p;
+  FL=[]; for(i=1;i<=19;i++){ var pp=i*0.05; if(pp>phiEnd) break; FL.push([pp,flashY(S.x0,pp)]); }
+  $("phi").max=phiEnd.toFixed(3);
+  restart();
+}
+function at(p){
+  var i=Math.min(TR.length-2,Math.max(0,Math.floor(p/0.005))), a=TR[i], b=TR[i+1], f=(p-a.p)/(b.p-a.p||1);
+  return {p:p,x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,T:a.T+(b.T-a.T)*f,xd:p<=0.0001?TR[1].y:a.xd+(b.xd-a.xd)*f};
+}
+
+/* ---- particle animation ---- */
+var NTOT=120, pot=[], rec=[], stream=[], lastN=0;
+var PATH=[[145,218],[145,100],[345,100],[430,100],[515,100],[590,100],[590,230]];
+function plen(){ var L=0,i; for(i=1;i<PATH.length;i++) L+=Math.hypot(PATH[i][0]-PATH[i-1][0],PATH[i][1]-PATH[i-1][1]); return L; }
+function ppos(s){ var L=plen()*s, i, d; for(i=1;i<PATH.length;i++){ d=Math.hypot(PATH[i][0]-PATH[i-1][0],PATH[i][1]-PATH[i-1][1]); if(L<=d){ var f=L/d; return [PATH[i-1][0]+(PATH[i][0]-PATH[i-1][0])*f,PATH[i-1][1]+(PATH[i][1]-PATH[i-1][1])*f]; } L-=d; } return PATH[PATH.length-1]; }
+function restart(){
+  phi=0; lastN=0; stream=[]; rec=[]; pot=[]; var i, n1=Math.round(NTOT*S.x0);
+  for(i=0;i<NTOT;i++) pot.push({t:i<n1?1:2,x:70+Math.random()*150,y:230+Math.random()*120,vx:(Math.random()-0.5)*40,vy:(Math.random()-0.5)*40});
+  $("phi").value=0;
+}
+function potLevel(){ return 130*(1-phi)+8; }
+function syncPot(x){
+  var tgt=Math.round(NTOT*(1-phi)), want1=Math.round(tgt*x), c1_=0,i;
+  while(pot.length>tgt){ var cnt1=pot.filter(function(p){return p.t===1;}).length, rm=cnt1>want1?1:2, idx=[]; pot.forEach(function(p,j){ if(p.t===rm) idx.push(j); }); if(!idx.length){ pot.pop(); } else pot.splice(idx[Math.floor(Math.random()*idx.length)],1); }
+  pot.forEach(function(p){ if(p.t===1) c1_++; });
+  // adjust types to match composition
+  var guard=0; while(c1_!==want1&&guard++<200){ var from=c1_>want1?1:2,to=3-from,cand=pot.filter(function(p){return p.t===from;}); if(!cand.length) break; cand[Math.floor(Math.random()*cand.length)].t=to; c1_+=from===1?-1:1; }
+}
+function step(dt,advance){
+  var st=at(phi);
+  if(advance&&phi<phiEnd){ phi=Math.min(phiEnd,phi+0.018*S.spd*dt); $("phi").value=phi; }
+  st=at(phi);
+  var n=Math.floor(phi*NTOT);
+  while(lastN<n){ stream.push({s:0,t:Math.random()<st.y?1:2}); lastN++; }
+  while(lastN>n){ lastN--; rec.pop(); }
+  var i,p,pos;
+  for(i=stream.length-1;i>=0;i--){ p=stream[i]; p.s+=dt*S.spd*0.22; if(p.s>=1){ rec.push({t:p.t,x:530+Math.random()*130,y:300+Math.random()*50,vx:(Math.random()-0.5)*30,vy:(Math.random()-0.5)*30}); stream.splice(i,1); } }
+  syncPot(st.x);
+  var top=360-potLevel()+4;
+  for(i=0;i<pot.length;i++){ p=pot[i]; p.x+=p.vx*dt; p.y+=p.vy*dt; if(p.x<66||p.x>224){p.vx*=-1;p.x=Math.max(66,Math.min(224,p.x));} if(p.y<top||p.y>354){p.vy*=-1;p.y=Math.max(top,Math.min(354,p.y));} if(Math.random()<dt*2){p.vx=(Math.random()-0.5)*50;p.vy=(Math.random()-0.5)*50;} }
+  var rtop=360-Math.min(130,rec.length/NTOT*130*1.0)-4;
+  for(i=0;i<rec.length;i++){ p=rec[i]; p.x+=p.vx*dt; p.y+=p.vy*dt; if(p.x<526||p.x>664){p.vx*=-1;p.x=Math.max(526,Math.min(664,p.x));} if(p.y<Math.min(rtop,352)||p.y>354){p.vy*=-1;p.y=Math.max(Math.min(rtop,352),Math.min(354,p.y));} }
+}
+function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+var COL1="#2a9d4a", COL2="#7b3fb8";
+function draw(){
+  var ink=css("--ink"), muted=css("--muted"), st=at(phi);
+  ctx.clearRect(0,0,760,420);
+  // heater
+  var hcol="rgb(220,"+Math.round(120-60*Math.min(1,(st.T-50)/80))+",60)"; ctx.fillStyle=hcol; ctx.fillRect(60,362,170,14);
+  ctx.fillStyle=muted; ctx.font="12px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText("heater",145,392);
+  // pot
+  var lvl=potLevel(); ctx.fillStyle="rgba(61,139,255,0.15)"; ctx.fillRect(62,360-lvl,166,lvl);
+  ctx.strokeStyle=ink; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(60,200); ctx.lineTo(60,360); ctx.lineTo(230,360); ctx.lineTo(230,200); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(60,200); ctx.quadraticCurveTo(60,190,110,185); ctx.lineTo(115,100); ctx.moveTo(230,200); ctx.quadraticCurveTo(230,190,180,185); ctx.lineTo(175,100); ctx.stroke();
+  // vapour line / condenser / receiver
+  ctx.strokeStyle=ink; ctx.lineWidth=2; ctx.globalAlpha=0.5; ctx.beginPath(); ctx.moveTo(145,100); ctx.lineTo(590,100); ctx.lineTo(590,230); ctx.stroke(); ctx.globalAlpha=1;
+  ctx.fillStyle="rgba(61,139,255,0.18)"; ctx.fillRect(345,76,85,48); ctx.strokeStyle=ink; ctx.lineWidth=2.5; ctx.strokeRect(345,76,85,48);
+  ctx.fillStyle=ink; ctx.font="600 12px system-ui,sans-serif"; ctx.fillText("condenser",387,70);
+  ctx.strokeStyle=ink; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(520,230); ctx.lineTo(520,360); ctx.lineTo(670,360); ctx.lineTo(670,230); ctx.stroke();
+  var rl=Math.min(130,phi*130)+0; ctx.fillStyle="rgba(61,139,255,0.15)"; ctx.fillRect(522,360-rl,146,rl);
+  ctx.fillStyle=ink; ctx.fillText("receiver (distillate)",595,382);
+  ctx.fillText("pot",145,224+0);
+  // particles
+  var i,p,pos;
+  pot.forEach(function(q){ ctx.fillStyle=q.t===1?COL1:COL2; ctx.beginPath(); ctx.arc(q.x,q.y,q.t===1?3.8:5,0,6.283); ctx.fill(); });
+  rec.forEach(function(q){ ctx.fillStyle=q.t===1?COL1:COL2; ctx.beginPath(); ctx.arc(q.x,q.y,q.t===1?3.8:5,0,6.283); ctx.fill(); });
+  stream.forEach(function(q){ pos=ppos(q.s); ctx.fillStyle=q.t===1?COL1:COL2; ctx.beginPath(); ctx.arc(pos[0],pos[1],q.t===1?3.8:5,0,6.283); ctx.fill(); ctx.strokeStyle=ink; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(pos[0],pos[1],7,0,6.283); ctx.stroke(); });
+  // labels
+  var n1=SYS[S.key].n1; ctx.textAlign="left"; ctx.fillStyle=ink; ctx.font="600 13px system-ui,sans-serif";
+  ctx.fillText("Pot: x = "+st.x.toFixed(3),20,40); ctx.fillText("T = "+st.T.toFixed(1)+" °C",20,58);
+  ctx.fillStyle="#c62828"; ctx.fillText("vapour y = "+st.y.toFixed(3),20,76);
+  ctx.fillStyle=ink; ctx.fillText("Distillate (cumulative): x̄D = "+st.xd.toFixed(3),470,40); ctx.font="12px system-ui,sans-serif"; ctx.fillStyle=muted; ctx.fillText("D/W₀ = "+phi.toFixed(2)+", ("+n1+" mole fractions)",470,58);
+}
+function frame(g,W,Hh,xmin,xmax,ymin,ymax,xl,yl,tx,ty,fx,fy){
+  var ml=52,mr=12,mt=10,mb=38,pw=W-ml-mr,ph=Hh-mt-mb, ink=css("--ink"), muted=css("--muted"), grid=css("--rule");
+  var X=function(v){return ml+pw*(v-xmin)/(xmax-xmin);}, Y=function(v){return mt+ph*(1-(v-ymin)/(ymax-ymin));};
+  g.clearRect(0,0,W,Hh); g.font="11px system-ui,sans-serif"; g.lineWidth=1; g.strokeStyle=grid; g.fillStyle=muted;
+  tx.forEach(function(v){ g.beginPath(); g.moveTo(X(v),mt); g.lineTo(X(v),mt+ph); g.stroke(); g.textAlign="center"; g.fillText(fx(v),X(v),mt+ph+14); });
+  ty.forEach(function(v){ g.beginPath(); g.moveTo(ml,Y(v)); g.lineTo(ml+pw,Y(v)); g.stroke(); g.textAlign="right"; g.fillText(fy(v),ml-5,Y(v)+4); });
+  g.strokeStyle=muted; g.strokeRect(ml,mt,pw,ph);
+  g.fillStyle=ink; g.font="12px system-ui,sans-serif"; g.textAlign="center"; g.fillText(xl,ml+pw/2,Hh-5);
+  g.save(); g.translate(12,mt+ph/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y,ml:ml,mt:mt,pw:pw,ph:ph};
+}
+function poly(g,pts,col,w,dash){ g.strokeStyle=col; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0) g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,col,sq){ g.fillStyle=col; if(sq) g.fillRect(x-r,y-r,2*r,2*r); else { g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); } }
+var eqc=null,eqkey="";
+function eqCurve(){ var k=S.key+S.s+S.P; if(k!==eqkey){ eqkey=k; eqc=[]; for(var i=0;i<=50;i++){ var x=i/50; eqc.push([x,yEq(Math.min(Math.max(x,1e-4),1-1e-4))]); } } return eqc; }
+function drawXY(){
+  var st=at(phi), n1=SYS[S.key].n1, ink=css("--ink"), c=eqCurve();
+  var f=frame(g1,480,360,0,1,0,1,"x, "+n1+" in the pot","y, "+n1+" in the vapour",[0,0.2,0.4,0.6,0.8,1],[0,0.2,0.4,0.6,0.8,1],function(v){return v.toFixed(1);},function(v){return v.toFixed(1);});
+  poly(g1,[[f.X(0),f.Y(0)],[f.X(1),f.Y(1)]],css("--muted"),1.2,[4,4]);
+  poly(g1,c.map(function(p){return [f.X(p[0]),f.Y(p[1])];}),"#1f5fbf",2.6);
+  var path=TR.filter(function(r){return r.p<=phi+1e-9;}); poly(g1,path.map(function(r){return [f.X(r.x),f.Y(r.y)];}),"#a87c00",3);
+  dot(g1,f.X(S.x0),f.Y(S.x0),4.5,ink,true); dot(g1,f.X(st.x),f.Y(st.y),6.5,"#c62828");
+  poly(g1,[[f.X(st.x),f.Y(st.x)],[f.X(st.x),f.Y(st.y)]],"#c62828",1.4,[3,3]);
+  g1.fillStyle=css("--muted"); g1.font="11px system-ui,sans-serif"; g1.textAlign="left"; g1.fillText("gold: (x, y) path as the pot gets heavier",f.ml+10,f.mt+16);
+}
+function drawComp(){
+  var n1=SYS[S.key].n1, ink=css("--ink"), st=at(phi);
+  var f=frame(g2,480,360,0,phiEnd,0,1,"fraction distilled, D/W₀","mole fraction of "+n1,[0,0.2,0.4,0.6,0.8].filter(function(v){return v<=phiEnd+1e-9;}),[0,0.2,0.4,0.6,0.8,1],function(v){return v.toFixed(1);},function(v){return v.toFixed(1);});
+  poly(g2,TR.map(function(r){return [f.X(r.p),f.Y(r.x)];}),"#1f5fbf",2.4);
+  poly(g2,TR.map(function(r){return [f.X(r.p),f.Y(r.y)];}),"#c62828",2.4);
+  poly(g2,TR.slice(1).map(function(r){return [f.X(r.p),f.Y(r.xd)];}),"#a87c00",2.4);
+  if(FL.length) poly(g2,FL.map(function(q){return [f.X(q[0]),f.Y(q[1])];}),"rgba(120,130,145,0.9)",1.6,[5,4]);
+  poly(g2,[[f.X(phi),f.Y(0)],[f.X(phi),f.Y(1)]],"rgba(120,130,145,0.6)",1.2,[3,3]);
+  dot(g2,f.X(phi),f.Y(st.x),5,"#1f5fbf"); dot(g2,f.X(phi),f.Y(st.y),5,"#c62828"); dot(g2,f.X(phi),f.Y(st.xd),5,"#a87c00");
+  g2.font="600 11px system-ui,sans-serif"; g2.textAlign="left"; g2.fillStyle="#c62828"; g2.fillText("● y, vapour now",f.ml+8,f.mt+16); g2.fillStyle="#a87c00"; g2.fillText("● x̄D, distillate so far",f.ml+8,f.mt+31); g2.fillStyle="#1f5fbf"; g2.fillText("● x, pot",f.ml+8,f.mt+46); g2.fillStyle=css("--muted"); g2.fillText("- - single flash product y, V/F = D/W₀",f.ml+8,f.mt+61);
+}
+function drawT(){
+  var Tl=1e9,Th=-1e9; TR.forEach(function(r){Tl=Math.min(Tl,r.T);Th=Math.max(Th,r.T);}); var lo=Math.floor(Tl-2), hi=Math.ceil(Th+2), tk=[],i; for(i=Math.ceil(lo/2)*2;i<=hi;i+=2) tk.push(i);
+  var f=frame(g3,900,230,0,phiEnd,lo,hi,"fraction distilled, D/W₀","pot T, °C",[0,0.2,0.4,0.6,0.8].filter(function(v){return v<=phiEnd+1e-9;}),tk,function(v){return v.toFixed(1);},function(v){return v;});
+  poly(g3,TR.map(function(r){return [f.X(r.p),f.Y(r.T)];}),"#c62828",2.6);
+  var st=at(phi); dot(g3,f.X(phi),f.Y(st.T),6,"#c62828");
+}
+function readouts(){
+  var st=at(phi), W0=100, W=W0*(1-phi), D=W0*phi, x0=S.x0, bal=W0*x0-W*st.x-D*st.xd;
+  // numerical Rayleigh check
+  var I=0,i; for(i=1;i<TR.length&&TR[i].p<=phi+1e-9;i++){ var a=TR[i-1],b=TR[i]; I+=0.5*(1/(a.y-a.x||1e-9)+1/(b.y-b.x||1e-9))*(b.x-a.x); }
+  var lhs=Math.log(W0/Math.max(W,1e-9));
+  $("nums").innerHTML='<div class="hd">Basis W₀ = 100 kmol</div>'
+   +'<dt>Distilled D</dt><dd class="big">'+D.toFixed(1)+' kmol</dd><dt>Left in pot W</dt><dd>'+W.toFixed(1)+' kmol</dd>'
+   +'<dt>Pot composition x</dt><dd>'+st.x.toFixed(3)+'</dd><dt>Vapour y (now)</dt><dd>'+st.y.toFixed(3)+'</dd>'
+   +'<dt>Cumulative distillate x̄<sub>D</sub></dt><dd class="big">'+(phi>0?st.xd.toFixed(3):'–')+'</dd>'
+   +'<dt>Pot temperature</dt><dd>'+st.T.toFixed(1)+' °C</dd>'
+   +'<div class="hd">Checks</div>'
+   +'<dt>Balance W₀x₀ − Wx − D x̄<sub>D</sub></dt><dd class="good">'+(Math.abs(bal)<1e-6?'✓ closes':bal.toExponential(1))+'</dd>'
+   +'<dt>ln(W₀/W) against ∫dx/(y−x)</dt><dd>'+lhs.toFixed(3)+' vs '+Math.abs(I).toFixed(3)+'</dd>';
+  $("ophi").textContent=phi.toFixed(3);
+}
+function labels(){
+  var d=SYS[S.key]; $("ox0").textContent=S.x0.toFixed(2); $("oni").textContent=S.s.toFixed(2); $("oP").textContent=S.P+" kPa"; $("ospd").textContent=S.spd+"×";
+  $("xl").textContent="Initial pot mole fraction of "+d.n1+", x₀"; $("n1").textContent=d.n1; $("n2").textContent=d.n2; $("k1").style.background=COL1; $("k2").style.background=COL2;
+  Array.prototype.forEach.call($("sysseg").querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",b.dataset.s===S.key);});
+}
+var last=performance.now();
+function loop(now){ var dt=Math.min((now-last)/1000,0.05); last=now; step(dt,!S.paused&&!scrub); draw(); drawXY(); drawComp(); drawT(); readouts(); requestAnimationFrame(loop); }
+var scrub=false;
+["x0","ni","P"].forEach(function(id){ $(id).addEventListener("input",function(){ var v=+$(id).value; if(id==="ni") S.s=v; else if(id==="P") S.P=v; else S.x0=v; labels(); rebuild(); }); });
+$("spd").addEventListener("input",function(){ S.spd=+$("spd").value; labels(); });
+$("phi").addEventListener("input",function(){ phi=+$("phi").value; scrub=true; S.paused=true; $("pause").textContent="Resume"; });
+$("phi").addEventListener("change",function(){ scrub=false; });
+$("pause").addEventListener("click",function(){ S.paused=!S.paused; $("pause").textContent=S.paused?"Resume":"Pause"; });
+$("reset").addEventListener("click",function(){ S.paused=false; $("pause").textContent="Pause"; restart(); });
+Array.prototype.forEach.call($("sysseg").querySelectorAll("button"),function(b){ b.addEventListener("click",function(){ S.key=b.dataset.s; if(S.key==="EW"){ S.s=1; S.x0=0.3; } else { S.s=0; S.x0=0.5; } $("ni").value=S.s; $("x0").value=S.x0; labels(); rebuild(); }); });
+Array.prototype.forEach.call(document.querySelectorAll("[data-p]"),function(b){ b.addEventListener("click",function(){
+  var p=b.dataset.p; if(p==="bt"){ S.key="BT"; S.s=0; S.x0=0.5; } else if(p==="ew"){ S.key="EW"; S.s=1; S.x0=0.3; } else if(p==="id"){ S.s=0; }
+  $("ni").value=S.s; $("x0").value=S.x0; labels(); rebuild(); }); });
+labels(); rebuild(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

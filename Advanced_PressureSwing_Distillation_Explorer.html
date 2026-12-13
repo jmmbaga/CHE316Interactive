@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pressure-swing distillation of THF / water</title>
+<style>
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --navy:#1c3f6e; --chip:#e8edf3;
+  --ok:#18803a; --bad:#c4302b; --gold:#a87c00;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --navy:#9cc2f3; --chip:#202b38; --ok:#5ccf80; --bad:#ff8176; --gold:#e6b93e; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;padding:18px 16px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:2px 0 4px;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:95ch}
+.app{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,0.8fr);gap:16px;align-items:start}
+@media (max-width:950px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.btn{font:inherit;font-size:13px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:8px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+dl.nums dd.good{color:var(--ok);font-weight:600}dl.nums dd.big{font-size:16px;font-weight:600;color:var(--navy)}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+.warn{color:var(--bad);font-size:13px;margin:4px 0}.hide{display:none!important}
+.note{font-size:13.5px}.note p{margin:0 0 6px}.note b{color:var(--navy)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow">CHE 316 · Advanced distillation · Azeotropes</div>
+    <h1>Pressure-swing distillation: breaking the THF / water azeotrope</h1>
+    <p>One column cannot cross a minimum-boiling azeotrope. If the azeotrope composition moves with pressure, two columns at different pressures can. The low-pressure column makes water at the bottom and the azeotrope at the top. The azeotrope is fed to a high-pressure column that makes pure THF at the bottom and a different azeotrope at the top, which is recycled to the first column. VLE: Wilson model and Antoine constants from your <code>XY-data2.py</code>.</p>
+  </div>
+  <div class="app">
+    <div class="panel">
+      <div class="card"><h2>Process</h2><canvas id="cf" width="900" height="360"></canvas></div>
+      <div class="two">
+        <div class="card"><h2>Column 1 (low pressure): x–y, THF in the liquid</h2><canvas id="c1" width="520" height="420"></canvas></div>
+        <div class="card"><h2>Column 2 (high pressure): x–y, water in the liquid</h2><canvas id="c2" width="520" height="420"></canvas></div>
+      </div>
+      <div class="two">
+        <div class="card"><h2>Azeotrope composition against pressure</h2><canvas id="c3" width="520" height="340"></canvas></div>
+        <div class="card"><h2>Recycle (R/F) against the high pressure</h2><canvas id="c4" width="520" height="340"></canvas></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="card">
+        <div class="row">
+          <button class="btn" data-p="base">1 atm / 7 atm (your figures)</button>
+          <button class="btn" data-p="small">Small pressure swing</button>
+          <button class="btn" data-p="big">Large pressure swing</button>
+        </div>
+        <div class="sl"><label for="P1">Low pressure (atm)</label><output id="oP1"></output><input id="P1" type="range" min="0.3" max="3" step="0.05" value="1"></div>
+        <div class="sl"><label for="P2">High pressure (atm)</label><output id="oP2"></output><input id="P2" type="range" min="2" max="15" step="0.1" value="7"></div>
+        <div class="sl"><label for="z">Fresh feed THF mole fraction, z</label><output id="oz"></output><input id="z" type="range" min="0.05" max="0.9" step="0.01" value="0.3"></div>
+        <div class="sl"><label for="dlt">Distillate approach to azeotrope, δ (mole fraction)</label><output id="odlt"></output><input id="dlt" type="range" min="0.005" max="0.08" step="0.005" value="0.02">
+          <span class="sub">A column cannot reach the azeotrope exactly: the distillate stops δ short of it.</span></div>
+        <div class="sl"><label for="pur">Product purity (mole fraction)</label><output id="opur"></output><input id="pur" type="range" min="0.95" max="0.9995" step="0.0005" value="0.999"></div>
+        <div class="sl"><label for="mul">Reflux as a multiple of R<sub>min</sub></label><output id="omul"></output><input id="mul" type="range" min="1.05" max="4" step="0.05" value="1.4"></div>
+        <div class="warn hide" id="warn"></div>
+      </div>
+      <div class="card"><h2>Results (basis F = 100 kmol/h)</h2><dl class="nums" id="nums"></dl></div>
+      <div class="card note">
+        <h2>How it works</h2>
+        <p><b>Azeotropes:</b> at the azeotrope x = y, the equilibrium curve touches the diagonal, and ordinary distillation cannot go beyond it. Column 1 at low pressure ends at azeotrope 1 (x<sub>az1</sub>). Column 2 at high pressure ends at azeotrope 2 (x<sub>az2</sub>).</p>
+        <p><b>Why it needs a pressure shift:</b> the feed to column 2 is the azeotrope of column 1, which lies on the THF-rich side of azeotrope 2. Column 2 therefore sends azeotrope 2 up and pure THF down. The azeotrope 2 stream is recycled to column 1.</p>
+        <p><b>Recycle:</b> R = B<sub>2</sub>(x<sub>B2</sub> − x<sub>D1</sub>)/(x<sub>D1</sub> − x<sub>D2</sub>). If the two azeotropes lie close together, the recycle blows up: a small pressure swing needs a large internal flow. Watch the right-hand chart as you lower the high pressure.</p>
+        <p><b>Column 2 is drawn in water mole fraction</b> so that the lighter key (the water-rich azeotrope) is the top product, as in an ordinary McCabe–Thiele diagram. Feed is taken as saturated liquid in both columns.</p>
+        <p><b>Caution:</b> the Wilson parameters and the molar volumes in your script (224 and 56 cm³/mol) are what this uses, so it matches your figures. The molar volumes look unlike literature values for THF and water (about 82 and 18 cm³/mol), so check them before relying on the numbers for design. Real THF/water also becomes partially miscible at high temperature.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var cf=$("cf"),gf=cf.getContext("2d"),c1=$("c1"),g1=c1.getContext("2d"),c2=$("c2"),g2=c2.getContext("2d"),c3=$("c3"),g3=c3.getContext("2d"),c4=$("c4"),g4=c4.getContext("2d");
+
+/* ---------- THF (1) / water (2): Wilson + Antoine, as in XY-data2.py ---------- */
+var RG=1.98720425864083, AA=[16.11,18.30], BB=[2768.38,3816.44], CC=[-46.90,-46.13], A12=1475.26, A21=1844.79, VV=[224,56];
+function psat(T){ return [Math.exp(AA[0]-BB[0]/(T+CC[0])), Math.exp(AA[1]-BB[1]/(T+CC[1]))]; }
+function gam(x1,T){
+  var x2=1-x1, L12=(VV[1]/VV[0])*Math.exp(-A12/(RG*T)), L21=(VV[0]/VV[1])*Math.exp(-A21/(RG*T));
+  var t1=x1+L12*x2, t2=x2+L21*x1, c=L12/t1-L21/t2;
+  return [Math.exp(-Math.log(t1)+x2*c), Math.exp(-Math.log(t2)-x1*c)];
+}
+function bubT(x1,Pmm){
+  var lo=250,hi=480,k,T,g,p;
+  for(k=0;k<50;k++){ T=(lo+hi)/2; g=gam(x1,T); p=psat(T); if(x1*g[0]*p[0]+(1-x1)*g[1]*p[1]>Pmm) hi=T; else lo=T; }
+  return (lo+hi)/2;
+}
+var NEQ=200;
+function buildEQ(Patm){
+  var Pmm=Patm*760, y=[],T=[],i,x,t,g,p;
+  for(i=0;i<=NEQ;i++){ x=i/NEQ; if(i===0){ y.push(0); T.push(bubT(0,Pmm)); continue; } if(i===NEQ){ y.push(1); T.push(bubT(1,Pmm)); continue; }
+    t=bubT(x,Pmm); g=gam(x,t); p=psat(t); y.push(x*g[0]*p[0]/Pmm); T.push(t); }
+  return {y:y,T:T};
+}
+function azFrom(y){ var i,d0,d1,f; for(i=1;i<NEQ;i++){ d0=y[i]-i/NEQ; d1=y[i+1]-(i+1)/NEQ; if(d0*d1<0){ f=d0/(d0-d1); return (i+f)/NEQ; } } return null; }
+function azAt(Patm){ // fast scan with a coarser grid
+  var Pmm=Patm*760,n=50,prev=null,i,x,t,g,p,d,x0=0;
+  for(i=1;i<n;i++){ x=i/n; t=bubT(x,Pmm); g=gam(x,t); p=psat(t); d=x*g[0]*p[0]/Pmm-x;
+    if(prev!==null&&prev*d<0){ return (i-1)/n+(1/n)*prev/(prev-d); } prev=d; }
+  return null;
+}
+function interp(arr,x){ if(x<=0) return 0; if(x>=1) return 1; var u=x*NEQ,i=Math.floor(u),f=u-i; return arr[i]+(arr[i+1]-arr[i])*f; }
+function invert(arr,y){ if(y<=0) return 0; if(y>=1) return 1; var lo=0,hi=NEQ,m; while(hi-lo>1){ m=(lo+hi)>>1; if(arr[m]<y) lo=m; else hi=m; } var f=(y-arr[lo])/((arr[hi]-arr[lo])||1e-12); return (lo+f)/NEQ; }
+
+/* ---------- McCabe-Thiele column design for an equilibrium array ---------- */
+function colDesign(arr,xD,xB,z,mult){
+  var i, eqf=function(x){return interp(arr,x);}, out={ok:false};
+  if(!(xB<z&&z<xD)) return out;
+  var smax=0; for(i=0;i<=300;i++){ var xx=z+(xD-z)*i/300*0.999, s=(xD-eqf(xx))/(xD-xx); if(s>smax) smax=s; }
+  if(smax>=1-1e-6) return out;
+  out.Rmin=smax/(1-smax); out.R=mult*out.Rmin;
+  var sl=out.R/(out.R+1), ic=xD/(out.R+1), yi=sl*z+ic, s2=(yi-xB)/(z-xB);
+  var op=function(x){ return x>=z?sl*x+ic:xB+s2*(x-xB); };
+  var pts=[[xD,xD]], stg=[], y=xD, xprev=xD, n=0, feed=0, done=false, frac=0;
+  while(n<200){ var xn=invert(arr,y); n++; pts.push([xn,y]); stg.push({n:n,x:xn,y:y}); if(!feed&&xn<z) feed=n;
+    if(xn<=xB){ frac=(xprev-xB)/(xprev-xn); done=true; break; }
+    var yn=op(xn); if(yn<=xn+1e-9) break; pts.push([xn,yn]); xprev=xn; y=yn; }
+  out.pts=pts; out.stg=stg; out.N=done?n-1+frac:Infinity; out.feed=feed||n; out.done=done; out.yi=yi; out.sl=sl; out.ic=ic; out.s2=s2; out.xi=z; out.ok=done;
+  return out;
+}
+
+var S={P1:1,P2:7,z:0.3,dlt:0.02,pur:0.999,mul:1.4};
+var EQ1,EQ2,EQ2w,R={};
+function solve(){
+  var warn=[];
+  EQ1=buildEQ(S.P1); EQ2=buildEQ(S.P2); EQ2w={y:[]}; var i; for(i=0;i<=NEQ;i++) EQ2w.y.push(1-EQ2.y[NEQ-i]);
+  var az1=azFrom(EQ1.y), az2=azFrom(EQ2.y);
+  R={az1:az1,az2:az2,ok:false};
+  if(az1===null){ warn.push("No azeotrope at the low pressure."); }
+  if(az2===null){ warn.push("No azeotrope at the high pressure."); }
+  if(az1!==null&&az2!==null){
+    var xD1=az1-S.dlt, xD2=az2+S.dlt, xB1=1-S.pur, xB2=S.pur, F=100;
+    if(S.z>=xD1) warn.push("The fresh feed lies on the THF-rich side of azeotrope 1. Lower z.");
+    if(xD1<=xD2) warn.push("The two azeotropes are too close for this δ: no recycle is possible. Widen the pressure swing or reduce δ.");
+    if(!warn.length){
+      var B2=F*(S.z-xB1)/(xB2-xB1), B1=F-B2, Rc=B2*(xB2-xD1)/(xD1-xD2), D1=B2+Rc, F1=F+Rc, z1=(F*S.z+Rc*xD2)/F1;
+      R.B1=B1; R.B2=B2; R.Rc=Rc; R.D1=D1; R.F1=F1; R.z1=z1; R.xD1=xD1; R.xD2=xD2; R.xB1=xB1; R.xB2=xB2;
+      R.c1=colDesign(EQ1.y,xD1,xB1,z1,S.mul);
+      R.c2=colDesign(EQ2w.y,1-xD2,1-xB2,1-xD1,S.mul);   // water coordinates
+      if(!R.c1.ok) warn.push("Column 1 pinches: raise the reflux multiple or reduce the purity.");
+      if(!R.c2.ok) warn.push("Column 2 pinches: raise the reflux multiple, reduce the purity or increase δ.");
+      R.ok=R.c1.ok&&R.c2.ok;
+      if(R.c1.ok){ R.Dd1=D1; R.V1=(R.c1.R+1)*D1; }
+      if(R.c2.ok){ R.V2=(R.c2.R+1)*Rc; }
+    }
+  }
+  R.warn=warn;
+}
+
+/* ---------- drawing ---------- */
+function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function poly(g,pts,col,w,dash){ g.strokeStyle=col; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0) g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,col,sq){ g.fillStyle=col; if(sq) g.fillRect(x-r,y-r,2*r,2*r); else { g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); } }
+function frame(g,W,H,xmin,xmax,ymin,ymax,xl,yl,tx,ty,fx,fy){
+  var ml=52,mr=12,mt=10,mb=38,pw=W-ml-mr,ph=H-mt-mb, ink=css("--ink"), muted=css("--muted"), grid=css("--rule");
+  var X=function(v){return ml+pw*(v-xmin)/(xmax-xmin);}, Y=function(v){return mt+ph*(1-(v-ymin)/(ymax-ymin));};
+  g.clearRect(0,0,W,H); g.font="11px system-ui,sans-serif"; g.lineWidth=1; g.strokeStyle=grid; g.fillStyle=muted;
+  tx.forEach(function(v){ g.beginPath(); g.moveTo(X(v),mt); g.lineTo(X(v),mt+ph); g.stroke(); g.textAlign="center"; g.fillText(fx(v),X(v),mt+ph+14); });
+  ty.forEach(function(v){ g.beginPath(); g.moveTo(ml,Y(v)); g.lineTo(ml+pw,Y(v)); g.stroke(); g.textAlign="right"; g.fillText(fy(v),ml-5,Y(v)+4); });
+  g.strokeStyle=muted; g.strokeRect(ml,mt,pw,ph); g.fillStyle=ink; g.font="12px system-ui,sans-serif"; g.textAlign="center"; g.fillText(xl,ml+pw/2,H-5);
+  g.save(); g.translate(12,mt+ph/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y,ml:ml,mt:mt,pw:pw,ph:ph};
+}
+var T10=[0,0.2,0.4,0.6,0.8,1], f1=function(v){return v.toFixed(1);};
+function drawCol(g,W,H,arr,c,az,xl,yl,xD,xB,z,col){
+  var f=frame(g,W,H,0,1,0,1,xl,yl,T10,T10,f1,f1), ink=css("--ink");
+  poly(g,[[f.X(0),f.Y(0)],[f.X(1),f.Y(1)]],css("--muted"),1.2,[4,4]);
+  var pts=[],i; for(i=0;i<=100;i++){ var x=i/100; pts.push([f.X(x),f.Y(interp(arr,x))]); } poly(g,pts,"#1f5fbf",2.6);
+  if(az!==null&&az!==undefined) { dot(g,f.X(az),f.Y(az),5.5,"#a87c00"); g.fillStyle="#a87c00"; g.font="600 11px system-ui,sans-serif"; g.textAlign="left"; g.fillText("azeotrope "+az.toFixed(3),f.X(az)+(az>0.6?-100:8),f.Y(az)+(az>0.6?16:-8)); }
+  if(c&&c.ok){
+    poly(g,[[f.X(c.xi),f.Y(c.yi)],[f.X(xD),f.Y(xD)]],"#c62828",2.4); poly(g,[[f.X(xB),f.Y(xB)],[f.X(c.xi),f.Y(c.yi)]],"#1a7f37",2.4);
+    poly(g,c.pts.map(function(p){return [f.X(p[0]),f.Y(p[1])];}),"#a87c00",1.8);
+    dot(g,f.X(xD),f.Y(xD),5,"#c62828",true); dot(g,f.X(xB),f.Y(xB),5,"#1a7f37",true); dot(g,f.X(z),f.Y(z),5,"#7b3fb8",true);
+    g.fillStyle=ink; g.font="11px system-ui,sans-serif"; g.textAlign="left"; g.fillText("N = "+c.N.toFixed(1)+" stages, feed stage "+c.feed,f.ml+10,f.mt+16); g.fillText("R = "+c.R.toFixed(2)+" (R_min "+c.Rmin.toFixed(2)+")",f.ml+10,f.mt+32);
+  }
+}
+function arrow(g,x1,y1,x2,y2,col){ g.strokeStyle=col; g.fillStyle=col; g.lineWidth=2.6; g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); var dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy)||1; dx/=l; dy/=l; g.beginPath(); g.moveTo(x2,y2); g.lineTo(x2-dx*11-dy*6,y2-dy*11+dx*6); g.lineTo(x2-dx*11+dy*6,y2-dy*11-dx*6); g.fill(); }
+function drawFlow(){
+  var g=gf, W=900,H=360, ink=css("--ink"), muted=css("--muted"); g.clearRect(0,0,W,H);
+  function col(x,y,w,h,t,sub){ g.fillStyle="rgba(61,139,255,0.10)"; g.fillRect(x,y,w,h); g.strokeStyle=ink; g.lineWidth=3; g.strokeRect(x,y,w,h); g.fillStyle=ink; g.font="600 13px system-ui,sans-serif"; g.textAlign="center"; g.fillText(t,x+w/2,y+h/2); g.font="11px system-ui,sans-serif"; g.fillStyle=muted; g.fillText(sub,x+w/2,y+h/2+16); }
+  if(!R.ok){ g.fillStyle=muted; g.font="14px system-ui,sans-serif"; g.textAlign="center"; g.fillText("Adjust the specifications (see the warning)",W/2,H/2); return; }
+  var B="#1f5fbf", Rr="#c62828", Gn="#1a7f37", f=function(v){return v.toFixed(1);}, c3=function(v){return v.toFixed(3);};
+  col(190,70,120,230,"Column 1","LP, "+S.P1.toFixed(2)+" atm, N = "+R.c1.N.toFixed(1)); col(560,70,120,230,"Column 2","HP, "+S.P2.toFixed(1)+" atm, N = "+R.c2.N.toFixed(1));
+  // fresh feed and recycle to column 1
+  arrow(g,30,185,190,185,B); g.fillStyle=B; g.font="600 12px system-ui,sans-serif"; g.textAlign="left"; g.fillText("Fresh feed F = 100",10,160); g.font="11px system-ui,sans-serif"; g.fillText("z = "+c3(S.z)+" THF",10,176);
+  // recycle line from column 2 top to column 1 feed
+  g.strokeStyle=B; g.lineWidth=2.6; g.setLineDash([6,4]); g.beginPath(); g.moveTo(620,70); g.lineTo(620,38); g.lineTo(130,38); g.lineTo(130,185); g.lineTo(188,185); g.stroke(); g.setLineDash([]);
+  g.fillStyle=B; g.beginPath(); g.moveTo(190,185); g.lineTo(179,179); g.lineTo(179,191); g.fill();
+  g.font="600 12px system-ui,sans-serif"; g.textAlign="center"; g.fillText("Recycle R = "+f(R.Rc)+" (distillate 2, x = "+c3(R.xD2)+")",375,30);
+  g.font="11px system-ui,sans-serif"; g.fillText("column 1 feed: "+f(R.F1)+", z₁ = "+c3(R.z1),150,210);
+  // D1 to column 2
+  arrow(g,310,110,560,110,Rr); g.fillStyle=Rr; g.font="600 12px system-ui,sans-serif"; g.textAlign="center"; g.fillText("D₁ = "+f(R.D1)+"  (≈ azeotrope 1)",435,98); g.font="11px system-ui,sans-serif"; g.fillText("x = "+c3(R.xD1)+" THF",435,126);
+  // water out of column 1
+  arrow(g,250,300,250,345,Gn); g.fillStyle=Gn; g.font="600 12px system-ui,sans-serif"; g.textAlign="left"; g.fillText("Water  B₁ = "+f(R.B1),260,325); g.font="11px system-ui,sans-serif"; g.fillText("THF "+c3(R.xB1),260,341);
+  arrow(g,620,300,620,345,Gn); g.fillStyle=Gn; g.font="600 12px system-ui,sans-serif"; g.textAlign="left"; g.fillText("THF  B₂ = "+f(R.B2),630,325); g.font="11px system-ui,sans-serif"; g.fillText("THF "+c3(R.xB2),630,341);
+  g.fillStyle=muted; g.font="11px system-ui,sans-serif"; g.textAlign="right"; g.fillText("azeotrope 1 = "+c3(R.az1)+", azeotrope 2 = "+c3(R.az2),890,24);
+}
+function drawShift(){
+  var g=g3, W=520,H=340, ps=[],i, ymax=1;
+  var f=frame(g,W,H,0,15,0,1,"pressure, atm","THF mole fraction in the azeotrope",[0,3,6,9,12,15],T10,function(v){return v;},f1);
+  var pts=[]; for(i=0;i<=30;i++){ var P=0.3+(15-0.3)*i/30, a=azAt(P); if(a!==null) pts.push([f.X(P),f.Y(a)]); } poly(g,pts,"#1f5fbf",2.6);
+  if(R.az1!==null){ dot(g,f.X(S.P1),f.Y(R.az1),6,"#c62828"); g.fillStyle="#c62828"; g.font="600 11px system-ui,sans-serif"; g.textAlign="left"; g.fillText("LP",f.X(S.P1)+8,f.Y(R.az1)-6); }
+  if(R.az2!==null){ dot(g,f.X(S.P2),f.Y(R.az2),6,"#1a7f37"); g.fillStyle="#1a7f37"; g.font="600 11px system-ui,sans-serif"; g.textAlign="left"; g.fillText("HP",f.X(S.P2)+8,f.Y(R.az2)-6); }
+  g.fillStyle=css("--muted"); g.font="11px system-ui,sans-serif"; g.textAlign="right"; g.fillText("the bigger the vertical gap between LP and HP, the smaller the recycle",f.ml+f.pw-6,f.mt+f.ph-8);
+}
+function drawRec(){
+  var g=g4, W=520,H=340, i, pts=[], ymax=0, data=[];
+  if(R.az1===null){ g.clearRect(0,0,W,H); return; }
+  var xD1=R.az1-S.dlt, B2=100*(S.z-(1-S.pur))/(S.pur-(1-S.pur));
+  for(i=0;i<=28;i++){ var P=S.P1*1.2+(15-S.P1*1.2)*i/28, a=azAt(P); if(a===null) continue; var xD2=a+S.dlt; if(xD1>xD2+0.003){ var Rc=B2*(S.pur-xD1)/(xD1-xD2); data.push([P,Rc/100]); ymax=Math.max(ymax,Rc/100); } }
+  ymax=Math.min(Math.max(ymax,1),10);
+  var f=frame(g,W,H,0,15,0,ymax,"high pressure, atm","recycle R/F",[0,3,6,9,12,15],[0,ymax/4,ymax/2,3*ymax/4,ymax],function(v){return v;},function(v){return v.toFixed(2);});
+  poly(g,data.map(function(p){return [f.X(p[0]),f.Y(Math.min(p[1],ymax))];}),"#c62828",2.6);
+  if(R.ok){ dot(g,f.X(S.P2),f.Y(Math.min(R.Rc/100,ymax)),7,"#1a7f37"); }
+  g.fillStyle=css("--muted"); g.font="11px system-ui,sans-serif"; g.textAlign="left"; g.fillText("recycle becomes huge as the pressure swing shrinks",f.ml+10,f.mt+16);
+}
+function readouts(){
+  var w=$("warn"), a=R.warn&&R.warn.length; w.textContent=a?R.warn.join(" "):""; w.classList.toggle("hide",!a);
+  var h='<div class="hd">Azeotropes</div><dt>Low pressure x<sub>az1</sub> (THF)</dt><dd>'+(R.az1!==null?R.az1.toFixed(3):'none')+'</dd><dt>High pressure x<sub>az2</sub> (THF)</dt><dd>'+(R.az2!==null?R.az2.toFixed(3):'none')+'</dd>';
+  if(R.az1!==null&&R.az2!==null) h+='<dt>Shift between pressures</dt><dd>'+(R.az1-R.az2).toFixed(3)+'</dd>';
+  if(R.ok){
+    h+='<div class="hd">Flows, kmol/h</div><dt>Water product B₁</dt><dd>'+R.B1.toFixed(1)+'</dd><dt>THF product B₂</dt><dd>'+R.B2.toFixed(1)+'</dd>'
+     +'<dt>Recycle R</dt><dd class="big">'+R.Rc.toFixed(1)+' ('+(R.Rc/100).toFixed(2)+' of the feed)</dd>'
+     +'<dt>Column 1 feed (fresh + recycle)</dt><dd>'+R.F1.toFixed(1)+'</dd><dt>Column 2 feed D₁</dt><dd>'+R.D1.toFixed(1)+'</dd>'
+     +'<div class="hd">Columns</div><dt>Column 1 stages, feed stage</dt><dd>'+R.c1.N.toFixed(1)+', '+R.c1.feed+'</dd><dt>Column 1 reflux R</dt><dd>'+R.c1.R.toFixed(2)+' ('+R.c1.Rmin.toFixed(2)+' min)</dd>'
+     +'<dt>Column 2 stages, feed stage</dt><dd>'+R.c2.N.toFixed(1)+', '+R.c2.feed+'</dd><dt>Column 2 reflux R</dt><dd>'+R.c2.R.toFixed(2)+' ('+R.c2.Rmin.toFixed(2)+' min)</dd>'
+     +'<dt>Boil-up V₁ + V₂ (energy proxy)</dt><dd class="big">'+(R.V1+R.V2).toFixed(0)+' kmol/h</dd>'
+     +'<dt>Overall THF balance</dt><dd class="good">'+((Math.abs(100*S.z-R.B1*R.xB1-R.B2*R.xB2)<1e-6)?'✓ closes':'off')+'</dd>';
+  }
+  $("nums").innerHTML=h;
+}
+function labels(){ $("oP1").textContent=S.P1.toFixed(2)+" atm"; $("oP2").textContent=S.P2.toFixed(1)+" atm"; $("oz").textContent=S.z.toFixed(2); $("odlt").textContent=S.dlt.toFixed(3); $("opur").textContent=S.pur.toFixed(4); $("omul").textContent=S.mul.toFixed(2)+"×"; }
+function redraw(){
+  labels(); solve(); drawFlow();
+  var azX1=R.az1, azX2=R.az2;
+  drawCol(g1,520,420,EQ1.y,R.ok?R.c1:null,azX1,"x, THF in the liquid","y, THF in the vapour",R.xD1,R.xB1,R.z1,"#1f5fbf");
+  drawCol(g2,520,420,EQ2w.y,R.ok?R.c2:null,azX2===null?null:1-azX2,"x, water in the liquid","y, water in the vapour",R.ok?1-R.xD2:0,R.ok?1-R.xB2:0,R.ok?1-R.xD1:0,"#1f5fbf");
+  drawShift(); drawRec(); readouts();
+}
+["P1","P2","z","dlt","pur","mul"].forEach(function(id){ $(id).addEventListener("input",function(){ S[id]=+$(id).value; redraw(); }); });
+Array.prototype.forEach.call(document.querySelectorAll("[data-p]"),function(b){ b.addEventListener("click",function(){
+  var p=b.dataset.p, o=p==="base"?{P1:1,P2:7}:(p==="small"?{P1:1,P2:3}:{P1:0.5,P2:12});
+  for(var k in o){ S[k]=o[k]; $(k).value=o[k]; } redraw(); }); });
+redraw();
+})();
+</script>
+</body>
+</html>

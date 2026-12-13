@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vapour-liquid equilibrium: benzene / toluene, animated</title>
+<style>
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --navy:#1c3f6e; --chip:#e8edf3;
+  --ok:#18803a; --bad:#c4302b; --gold:#a87c00;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --navy:#9cc2f3; --chip:#202b38; --ok:#5ccf80; --bad:#ff8176; --gold:#e6b93e; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;padding:18px 16px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:2px 0 4px;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:95ch}
+.app{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,0.8fr);gap:16px;align-items:start}
+@media (max-width:950px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.btn{font:inherit;font-size:13px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.btn.pri{background:var(--navy);color:var(--panel);border-color:var(--navy)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:8px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--navy)}
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+dl.nums dd.good{color:var(--ok);font-weight:600}dl.nums dd.big{font-size:16px;font-weight:600;color:var(--navy)}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+.status{font-size:15px;font-weight:600;padding:8px 10px;border-radius:5px;border:1px solid var(--rule);margin-bottom:8px}
+.s-l{border-color:#1f5fbf;color:#1f5fbf}.s-2{border-color:var(--gold);color:var(--gold)}.s-v{border-color:#c62828;color:#c62828}
+.note{font-size:13.5px}.note p{margin:0 0 6px}.note b{color:var(--navy)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+.key i{display:inline-block;border-radius:50%;vertical-align:middle;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow">CHE 316 · Module 1 · Flash and vapour-liquid equilibrium</div>
+    <h1>Vapour-liquid equilibrium, animated: benzene / toluene</h1>
+    <p>A closed cylinder with a piston holds a benzene/toluene mixture. Change the temperature, the pressure and the overall composition, and watch the liquid boil, partly vaporise or condense, while the T–x–y and x–y diagrams track the same state. Ideal solution (Raoult's law), Antoine vapour pressures.</p>
+  </div>
+
+  <div class="app">
+    <div class="panel">
+      <div class="card">
+        <canvas id="cv" width="760" height="440"></canvas>
+        <div class="key">
+          <span><i style="width:9px;height:9px;background:#2a9d4a"></i>benzene (lighter, more volatile)</span>
+          <span><i style="width:12px;height:12px;background:#7b3fb8"></i>toluene</span>
+          <span>ringed particles just changed phase; arrows show evaporation (up) and condensation (down)</span>
+        </div>
+      </div>
+      <div class="two">
+        <div class="card"><h2>T–x–y diagram at the chosen pressure</h2><canvas id="c1" width="480" height="360"></canvas></div>
+        <div class="card"><h2>x–y diagram</h2><canvas id="c2" width="480" height="360"></canvas></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <div id="status" class="status s-2"></div>
+        <div class="row">
+          <button class="btn" data-p="sub">Subcooled liquid</button>
+          <button class="btn" data-p="bub">Bubble point</button>
+          <button class="btn" data-p="two">Two-phase</button>
+          <button class="btn" data-p="dew">Dew point</button>
+          <button class="btn" data-p="sup">Superheated vapour</button>
+        </div>
+        <div class="sl"><label for="T">Temperature T (°C)</label><output id="oT"></output>
+          <input id="T" type="range" min="40" max="150" step="0.5" value="95"></div>
+        <div class="sl"><label for="P">Pressure P (kPa)</label><output id="oP"></output>
+          <input id="P" type="range" min="20" max="300" step="1" value="101.3"></div>
+        <div class="sl"><label for="z">Overall benzene fraction, z</label><output id="oz"></output>
+          <input id="z" type="range" min="0.02" max="0.98" step="0.01" value="0.5"></div>
+        <div class="sl"><label for="spd">Animation speed</label><output id="ospd"></output>
+          <input id="spd" type="range" min="0.5" max="4" step="0.5" value="1.5"></div>
+        <div class="row" style="margin-top:4px">
+          <button class="btn pri" id="pause">Pause</button>
+          <button class="btn" id="reset">Restart</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Equilibrium at this T and P</h2>
+        <dl class="nums" id="nums"></dl>
+      </div>
+
+      <div class="card note">
+        <h2>What you are seeing</h2>
+        <p><b>Raoult's law:</b> P<sub>i</sub> = x<sub>i</sub>P<sub>i</sub><sup>sat</sup>(T), with Antoine vapour pressures. K<sub>i</sub> = P<sub>i</sub><sup>sat</sup>/P and y<sub>i</sub> = K<sub>i</sub>x<sub>i</sub>.</p>
+        <p><b>Bubble point:</b> ΣK<sub>i</sub>z<sub>i</sub> = 1. Below it everything is liquid. <b>Dew point:</b> Σz<sub>i</sub>/K<sub>i</sub> = 1. Above it everything is vapour.</p>
+        <p><b>Between them</b> the Rachford–Rice equation gives the vapour fraction V/F, and the vapour is richer in benzene than the liquid (y &gt; x). Tie line on the T–x–y plot, point on the x–y curve and operating line y = −(L/V)x + z(F/V).</p>
+        <p><b>Raise P</b> at fixed T and the mixture condenses; raise T and it boils. The relaxation time is for show only: equilibrium is the model, the motion is illustrative.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var cv=$("cv"),ctx=cv.getContext("2d"),c1=$("c1"),g1=c1.getContext("2d"),c2=$("c2"),g2=c2.getContext("2d");
+/* Antoine: log10 P(mmHg) = A - B/(T+C), T in C */
+var AB=[6.90565,1211.033,220.790], AT=[6.95464,1344.8,219.482];
+function ps(A,T){ return Math.pow(10,A[0]-A[1]/(T+A[2]))*0.133322; }
+function Ks(T,P){ return [ps(AB,T)/P, ps(AT,T)/P]; }
+function bubT(x,P){ var lo=-30,hi=250,k,T; for(k=0;k<60;k++){ T=(lo+hi)/2; var K=Ks(T,P); if(x*K[0]+(1-x)*K[1]>1) hi=T; else lo=T; } return (lo+hi)/2; }
+function dewT(y,P){ var lo=-30,hi=250,k,T; for(k=0;k<60;k++){ T=(lo+hi)/2; var K=Ks(T,P); if(y/K[0]+(1-y)/K[1]>1) lo=T; else hi=T; } return (lo+hi)/2; }
+function flash(T,P,z){
+  var K=Ks(T,P), kB=K[0], kT=K[1], V, k;
+  var sk=z*kB+(1-z)*kT, sik=z/kB+(1-z)/kT, st;
+  if(sk<=1){ V=0; st="liquid"; }
+  else if(sik<=1){ V=1; st="vapour"; }
+  else { var lo=0,hi=1; for(k=0;k<60;k++){ V=(lo+hi)/2; var f=z*(kB-1)/(1+V*(kB-1))+(1-z)*(kT-1)/(1+V*(kT-1)); if(f>0) lo=V; else hi=V; } V=(lo+hi)/2; st="two"; }
+  var x,y;
+  if(st==="liquid"){ x=z; y=z*kB/sk; }
+  else if(st==="vapour"){ y=z; x=(z/kB)/sik; }
+  else { x=z/(1+V*(kB-1)); y=kB*x; }
+  return {V:V,x:x,y:y,K:K,state:st};
+}
+
+var st={T:95,P:101.3,z:0.5,spd:1.5,paused:false};
+var NB=0,NT=0;               // particle totals
+var NTOT=120, FLOOR=400, X0=60, X1=430;
+var m={}, parts=[], t=0, rateNow=0;
+function eq(){ return flash(st.T,st.P,st.z); }
+function reset(){
+  var e=eq(); NB=Math.round(NTOT*st.z); NT=NTOT-NB;
+  m.lB=(1-e.V)*e.x; m.lT=(1-e.V)*(1-e.x);        // liquid moles per mole feed
+  parts=[]; var i;
+  for(i=0;i<Math.round(m.lB*NTOT);i++) parts.push(mk("B",0));
+  for(i=0;i<Math.round(m.lT*NTOT);i++) parts.push(mk("T",0));
+  for(i=0;i<NB-Math.round(m.lB*NTOT);i++) parts.push(mk("B",1));
+  for(i=0;i<NT-Math.round(m.lT*NTOT);i++) parts.push(mk("T",1));
+  rateNow=0;
+}
+function geom(){
+  var nL=m.lB+m.lT, nV=1-nL, surf=FLOOR-Math.min(nL,1)*150-(nL>0.001?0:0);
+  var hv=Math.max(18,Math.min(nV*(st.T+273.15)/298.15*101.3/st.P*130+16,surf-60));
+  return {surf:surf,piston:surf-hv,nL:nL,nV:nV};
+}
+function mk(type,s){
+  var g=geom(), y0=s===0?g.surf+5:g.piston+16, y1=s===0?FLOOR-5:g.surf-5; if(y1<y0) y1=y0+2;
+  var a=Math.random()*6.28, v=s===0?28:75*Math.sqrt((st.T+273)/373);
+  return {t:type,s:s,x:X0+6+Math.random()*(X1-X0-12),y:y0+Math.random()*(y1-y0),vx:Math.cos(a)*v,vy:Math.sin(a)*v,fl:0};
+}
+function counts(type,s){ var n=0,i; for(i=0;i<parts.length;i++) if(parts[i].t===type&&parts[i].s===s) n++; return n; }
+function pick(type,s){ var best=-1,bv=1e9,i,p,v; for(i=0;i<parts.length;i++){ p=parts[i]; if(p.t!==type||p.s!==s) continue; v=s===0?p.y:-p.y; if(v<bv){bv=v;best=i;} } return best; }
+function moveP(type,from,g){ var i=pick(type,from); if(i<0) return false; var p=parts[i]; p.s=1-from; p.y=from===0?g.surf-6:g.surf+6; p.fl=1; var sp=p.s===1?75*Math.sqrt((st.T+273)/373):28; p.vy=(from===0?-1:1)*sp*0.8; return true; }
+function rem(type,s){ var idx=[],i; for(i=0;i<parts.length;i++) if(parts[i].t===type&&parts[i].s===s) idx.push(i); if(idx.length) parts.splice(idx[Math.floor(Math.random()*idx.length)],1); }
+function sync(type,tL,tV){
+  var g=geom(), cL=counts(type,0), cV=counts(type,1);
+  while(cL>tL&&cV<tV){ if(!moveP(type,0,g)) break; cL--; cV++; }
+  while(cV>tV&&cL<tL){ if(!moveP(type,1,g)) break; cV--; cL++; }
+  while(cL>tL){ rem(type,0); cL--; } while(cL<tL){ parts.push(mk(type,0)); cL++; }
+  while(cV>tV){ rem(type,1); cV--; } while(cV<tV){ parts.push(mk(type,1)); cV++; }
+}
+
+function step(dt){
+  var e=eq(), tau=1.6;
+  var tB=(1-e.V)*e.x, tTo=(1-e.V)*(1-e.x), a=Math.min(dt/tau,1);
+  var before=m.lB+m.lT;
+  m.lB+=(tB-m.lB)*a; m.lT+=(tTo-m.lT)*a;
+  rateNow=(m.lB+m.lT-before)/dt;               // >0 condensing, <0 evaporating
+  sync("B",Math.round(m.lB*NTOT),NB-Math.round(m.lB*NTOT));
+  sync("T",Math.round(m.lT*NTOT),NT-Math.round(m.lT*NTOT));
+  var g=geom(), i,p,top,bot,vs=75*Math.sqrt((st.T+273)/373);
+  for(i=0;i<parts.length;i++){
+    p=parts[i];
+    top=p.s===0?g.surf+3:g.piston+16; bot=p.s===0?FLOOR-3:g.surf-3; if(bot<top) bot=top+1;
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+    if(p.x<X0+3){p.x=X0+3;p.vx=Math.abs(p.vx);} if(p.x>X1-3){p.x=X1-3;p.vx=-Math.abs(p.vx);}
+    if(p.y<top){p.y=top;p.vy=Math.abs(p.vy);} if(p.y>bot){p.y=bot;p.vy=-Math.abs(p.vy);}
+    if(Math.random()<dt*(p.s===0?2.5:0.6)){ var an=Math.random()*6.28,v=p.s===0?28*Math.sqrt((st.T+273)/373):vs; p.vx=Math.cos(an)*v; p.vy=Math.sin(an)*v; }
+    if(p.fl>0) p.fl=Math.max(0,p.fl-dt*1.5);
+  }
+  t+=dt;
+}
+
+/* ---------- drawing ---------- */
+function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function draw(){
+  var ink=css("--ink"), muted=css("--muted"), W=cv.width, H=cv.height, g=geom(), e=eq();
+  ctx.clearRect(0,0,W,H);
+  // heater
+  var h=Math.max(0,Math.min((st.T-40)/110,1)), r=Math.round(60+190*h), b=Math.round(200-170*h);
+  ctx.fillStyle="rgb("+r+",90,"+b+")"; ctx.fillRect(X0-6,FLOOR+4,X1-X0+12,14);
+  ctx.fillStyle=muted; ctx.font="12px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText("heater, T = "+st.T.toFixed(1)+" °C",(X0+X1)/2,FLOOR+34);
+  // liquid
+  ctx.fillStyle="rgba(61,139,255,0.13)"; ctx.fillRect(X0,g.surf,X1-X0,FLOOR-g.surf);
+  ctx.fillStyle="rgba(180,180,180,0.06)"; ctx.fillRect(X0,g.piston+12,X1-X0,g.surf-g.piston-12);
+  // walls
+  ctx.strokeStyle=ink; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(X0,20); ctx.lineTo(X0,FLOOR); ctx.lineTo(X1,FLOOR); ctx.lineTo(X1,20); ctx.stroke();
+  // piston
+  ctx.fillStyle="#7a8794"; ctx.fillRect(X0+2,g.piston,X1-X0-4,12);
+  ctx.fillRect((X0+X1)/2-4,6,8,Math.max(g.piston-6,0));
+  var L=Math.min(10+st.P*0.2,70), col="#1f5fbf"; ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=4;
+  [0.25,0.5,0.75].forEach(function(f){ var xx=X0+(X1-X0)*f, y0=Math.max(g.piston-L-2,0); if(g.piston<L+12) return;
+    ctx.beginPath(); ctx.moveTo(xx,y0); ctx.lineTo(xx,g.piston-8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(xx-6,g.piston-12); ctx.lineTo(xx,g.piston-3); ctx.lineTo(xx+6,g.piston-12); ctx.fill(); });
+  ctx.fillStyle=col; ctx.font="600 13px system-ui,sans-serif"; ctx.textAlign="left"; ctx.fillText("P = "+st.P.toFixed(0)+" kPa",X1+12,g.piston+10);
+  // particles
+  var i,p;
+  for(i=0;i<parts.length;i++){ p=parts[i];
+    ctx.fillStyle=p.t==="B"?"#2a9d4a":"#7b3fb8"; ctx.beginPath(); ctx.arc(p.x,p.y,p.t==="B"?4:5.4,0,6.283); ctx.fill();
+    if(p.fl>0){ ctx.strokeStyle=ink; ctx.globalAlpha=p.fl; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(p.x,p.y,10*(1.5-p.fl),0,6.283); ctx.stroke(); ctx.globalAlpha=1; }
+  }
+  // evaporation / condensation arrows at the surface
+  var up=3+Math.max(-rateNow,0)*40, dn=3+Math.max(rateNow,0)*40;
+  if(g.nL>0.004&&g.nV>0.004){
+    ctx.lineWidth=Math.min(up,12); ctx.strokeStyle="#c62828"; ctx.fillStyle="#c62828";
+    ctx.beginPath(); ctx.moveTo(X1+60,g.surf+14); ctx.lineTo(X1+60,g.surf-14); ctx.stroke(); ctx.beginPath(); ctx.moveTo(X1+50,g.surf-12); ctx.lineTo(X1+60,g.surf-26); ctx.lineTo(X1+70,g.surf-12); ctx.fill();
+    ctx.lineWidth=Math.min(dn,12); ctx.strokeStyle="#1f5fbf"; ctx.fillStyle="#1f5fbf";
+    ctx.beginPath(); ctx.moveTo(X1+110,g.surf-14); ctx.lineTo(X1+110,g.surf+14); ctx.stroke(); ctx.beginPath(); ctx.moveTo(X1+100,g.surf+12); ctx.lineTo(X1+110,g.surf+26); ctx.lineTo(X1+120,g.surf+12); ctx.fill();
+    ctx.font="600 11px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillStyle="#c62828"; ctx.fillText("evaporation",X1+60,g.surf-32); ctx.fillStyle="#1f5fbf"; ctx.fillText("condensation",X1+110,g.surf+40);
+  }
+  // labels
+  ctx.fillStyle=ink; ctx.font="600 13px system-ui,sans-serif"; ctx.textAlign="left";
+  if(g.nV>0.03) ctx.fillText("vapour",X0+8,g.piston+34);
+  if(g.nL>0.03) ctx.fillText("liquid",X0+8,g.surf+20);
+  ctx.font="12px system-ui,sans-serif"; ctx.fillStyle=muted; ctx.textAlign="left";
+  var lx=X1+14, ly=60;
+  ctx.fillText("V/F = "+e.V.toFixed(3),lx,ly); ctx.fillText("x(benzene) = "+e.x.toFixed(3),lx,ly+18); ctx.fillText("y(benzene) = "+e.y.toFixed(3),lx,ly+36);
+  ctx.fillText("α = K_B/K_T = "+(e.K[0]/e.K[1]).toFixed(2),lx,ly+54);
+}
+
+/* ---------- diagram helpers ---------- */
+function frame(g,W,Hh,xmin,xmax,ymin,ymax,xl,yl,ticksX,ticksY,fx,fy){
+  var ml=52,mr=12,mt=10,mb=38,pw=W-ml-mr,ph=Hh-mt-mb, ink=css("--ink"), muted=css("--muted"), grid=css("--rule");
+  var X=function(v){return ml+pw*(v-xmin)/(xmax-xmin);}, Y=function(v){return mt+ph*(1-(v-ymin)/(ymax-ymin));};
+  g.clearRect(0,0,W,Hh); g.font="11px system-ui,sans-serif"; g.lineWidth=1; g.strokeStyle=grid; g.fillStyle=muted;
+  ticksX.forEach(function(v){ g.beginPath(); g.moveTo(X(v),mt); g.lineTo(X(v),mt+ph); g.stroke(); g.textAlign="center"; g.fillText(fx(v),X(v),mt+ph+14); });
+  ticksY.forEach(function(v){ g.beginPath(); g.moveTo(ml,Y(v)); g.lineTo(ml+pw,Y(v)); g.stroke(); g.textAlign="right"; g.fillText(fy(v),ml-5,Y(v)+4); });
+  g.strokeStyle=muted; g.strokeRect(ml,mt,pw,ph);
+  g.fillStyle=ink; g.font="12px system-ui,sans-serif"; g.textAlign="center"; g.fillText(xl,ml+pw/2,Hh-5);
+  g.save(); g.translate(12,mt+ph/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y,ml:ml,mt:mt,pw:pw,ph:ph};
+}
+function poly(g,pts,col,w,dash){ g.strokeStyle=col; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0) g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,col,sq){ g.fillStyle=col; if(sq) g.fillRect(x-r,y-r,2*r,2*r); else { g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); } }
+
+function drawTxy(e){
+  var P=st.P, i, bub=[], dew=[], N=50;
+  var Tlo=bubT(1,P), Thi=bubT(0,P), lo=Math.floor((Tlo-8)/10)*10, hi=Math.ceil((Thi+8)/10)*10, tk=[];
+  for(i=lo;i<=hi;i+=10) tk.push(i);
+  var f=frame(g1,480,360,0,1,lo,hi,"mole fraction benzene, x or y","T, °C",[0,0.2,0.4,0.6,0.8,1],tk,function(v){return v.toFixed(1);},function(v){return v;});
+  var X=f.X,Y=f.Y, xs=[],Tb=[],Yd=[];
+  for(i=0;i<=N;i++){ var x=i/N, T=bubT(x,P), K=Ks(T,P); xs.push(x); Tb.push(T); Yd.push(x*K[0]); }
+  // two-phase shading
+  g1.fillStyle="rgba(168,124,0,0.10)"; g1.beginPath(); for(i=0;i<=N;i++){ var px=X(xs[i]),py=Y(Tb[i]); if(i===0) g1.moveTo(px,py); else g1.lineTo(px,py); }
+  for(i=N;i>=0;i--) g1.lineTo(X(Yd[i]),Y(Tb[i])); g1.closePath(); g1.fill();
+  poly(g1,xs.map(function(x,k){return [X(x),Y(Tb[k])];}),"#1f5fbf",2.6);
+  poly(g1,xs.map(function(x,k){return [X(Yd[k]),Y(Tb[k])];}),"#c62828",2.6);
+  g1.font="600 12px system-ui,sans-serif"; g1.textAlign="left"; g1.fillStyle="#1f5fbf"; g1.fillText("bubble curve (liquid)",f.ml+8,f.mt+ 190); g1.fillStyle="#c62828"; g1.fillText("dew curve (vapour)",f.ml+8,f.mt+16);
+  var ink=css("--ink");
+  // feed line
+  poly(g1,[[X(st.z),Y(lo)],[X(st.z),Y(hi)]],"rgba(120,130,145,0.7)",1.2,[4,4]);
+  poly(g1,[[X(0),Y(st.T)],[X(1),Y(st.T)]],"rgba(120,130,145,0.35)",1);
+  if(e.state==="two"){ poly(g1,[[X(e.x),Y(st.T)],[X(e.y),Y(st.T)]],ink,2.4); dot(g1,X(e.x),Y(st.T),5.5,"#1f5fbf"); dot(g1,X(e.y),Y(st.T),5.5,"#c62828"); }
+  dot(g1,X(st.z),Y(st.T),5,ink,true);
+  // bubble / dew points for current z
+  var tb=bubT(st.z,P), td=dewT(st.z,P);
+  dot(g1,X(st.z),Y(tb),4,"#1f5fbf"); dot(g1,X(st.z),Y(td),4,"#c62828");
+  g1.fillStyle=css("--muted"); g1.font="11px system-ui,sans-serif"; g1.textAlign="left";
+  g1.fillText("T_bub "+tb.toFixed(1),X(st.z)+8,Y(tb)+14); g1.fillText("T_dew "+td.toFixed(1),X(st.z)+8,Y(td)-6);
+}
+function drawXY(e){
+  var P=st.P, i, N=50, pts=[], ink=css("--ink");
+  var f=frame(g2,480,360,0,1,0,1,"x, benzene in liquid","y, benzene in vapour",[0,0.2,0.4,0.6,0.8,1],[0,0.2,0.4,0.6,0.8,1],function(v){return v.toFixed(1);},function(v){return v.toFixed(1);});
+  var X=f.X,Y=f.Y;
+  poly(g2,[[X(0),Y(0)],[X(1),Y(1)]],css("--muted"),1.2,[4,4]);
+  for(i=0;i<=N;i++){ var x=i/N, T=bubT(x,P), K=Ks(T,P); pts.push([X(x),Y(Math.min(1,x*K[0]))]); }
+  poly(g2,pts,"#1f5fbf",2.6);
+  if(e.state==="two"){
+    var Lv=(1-e.V)/e.V; // y = -(L/V) x + z/V
+    var xa=0,ya=st.z/e.V, xb=1,yb=-Lv+st.z/e.V;
+    // clip to unit square
+    var ps=[[0,ya],[1,yb]], xl=st.z-st.z*0, tt;
+    var ys=function(xx){return -Lv*xx+st.z/e.V;};
+    var x0=Math.max(0,(st.z/e.V-1)/Lv), x1=Math.min(1,(st.z/e.V)/Lv);
+    poly(g2,[[X(x0),Y(ys(x0))],[X(x1),Y(ys(x1))]],"#a87c00",2.2);
+    dot(g2,X(e.x),Y(e.y),6,"#c62828");
+    g2.fillStyle=css("--muted"); g2.font="11px system-ui,sans-serif"; g2.textAlign="left";
+    g2.fillText("slope −L/V = "+(-Lv).toFixed(2),f.ml+10,f.mt+16);
+  }
+  dot(g2,X(st.z),Y(st.z),5,ink,true);
+  g2.fillStyle=css("--muted"); g2.font="11px system-ui,sans-serif"; g2.textAlign="right"; g2.fillText("equilibrium curve at P",f.ml+f.pw-8,f.mt+f.ph-10);
+}
+
+function readouts(){
+  var e=eq(), tb=bubT(st.z,st.P), td=dewT(st.z,st.P), s=$("status");
+  if(e.state==="liquid"){ s.className="status s-l"; s.textContent="Subcooled liquid: T is below the bubble point"; }
+  else if(e.state==="vapour"){ s.className="status s-v"; s.textContent="Superheated vapour: T is above the dew point"; }
+  else { s.className="status s-2"; s.textContent="Two phases: liquid and vapour in equilibrium"; }
+  var lo=e.state==="two", bal=(1-e.V)*(e.state==="vapour"?st.z:e.x)+e.V*(e.state==="liquid"?st.z:e.y)-st.z;
+  $("nums").innerHTML='<div class="hd">Phase boundaries at this P and z</div>'
+   +'<dt>Bubble point</dt><dd>'+tb.toFixed(1)+' °C</dd><dt>Dew point</dt><dd>'+td.toFixed(1)+' °C</dd>'
+   +'<div class="hd">Vapour pressures at T</div>'
+   +'<dt>Benzene P<sup>sat</sup></dt><dd>'+ps(AB,st.T).toFixed(1)+' kPa</dd><dt>Toluene P<sup>sat</sup></dt><dd>'+ps(AT,st.T).toFixed(1)+' kPa</dd>'
+   +'<dt>K<sub>B</sub>, K<sub>T</sub></dt><dd>'+e.K[0].toFixed(3)+', '+e.K[1].toFixed(3)+'</dd>'
+   +'<dt>Relative volatility α</dt><dd>'+(e.K[0]/e.K[1]).toFixed(2)+'</dd>'
+   +'<div class="hd">Flash result</div>'
+   +'<dt>Vapour fraction V/F</dt><dd class="big">'+e.V.toFixed(3)+'</dd>'
+   +'<dt>Liquid fraction L/F</dt><dd>'+(1-e.V).toFixed(3)+'</dd>'
+   +'<dt>x (benzene, liquid)</dt><dd>'+e.x.toFixed(3)+'</dd><dt>y (benzene, vapour)</dt><dd>'+e.y.toFixed(3)+'</dd>'
+   +'<dt>Benzene balance</dt><dd class="good">'+(Math.abs(bal)<1e-9?'✓ closes':'off '+bal.toExponential(1))+'</dd>';
+}
+function labels(){ $("oT").textContent=st.T.toFixed(1)+" °C"; $("oP").textContent=st.P.toFixed(0)+" kPa"; $("oz").textContent=st.z.toFixed(2); $("ospd").textContent=st.spd+"×"; }
+
+var last=performance.now();
+function loop(now){
+  var dt=Math.min((now-last)/1000,0.05); last=now;
+  if(!st.paused) step(dt*st.spd);
+  var e=eq(); draw(); drawTxy(e); drawXY(e); readouts();
+  requestAnimationFrame(loop);
+}
+
+["T","P","z","spd"].forEach(function(id){ $(id).addEventListener("input",function(){ st[id]=+$(id).value; labels(); if(id==="z") reset(); }); });
+$("pause").addEventListener("click",function(){ st.paused=!st.paused; $("pause").textContent=st.paused?"Resume":"Pause"; });
+$("reset").addEventListener("click",reset);
+Array.prototype.forEach.call(document.querySelectorAll("[data-p]"),function(b){ b.addEventListener("click",function(){
+  var p=b.dataset.p, tb=bubT(st.z,st.P), td=dewT(st.z,st.P), T;
+  if(p==="sub") T=tb-20; else if(p==="bub") T=tb; else if(p==="two") T=(tb+td)/2; else if(p==="dew") T=td; else T=td+25;
+  T=Math.max(40,Math.min(150,Math.round(T*2)/2)); st.T=T; $("T").value=T; labels();
+});});
+labels(); reset(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

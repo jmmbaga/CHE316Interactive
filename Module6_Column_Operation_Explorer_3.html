@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Column Operation Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: schematic on the left (sticky), instruments on the right, three plots underneath. */
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --cell:#f7f9fb; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --grid:#e1e6ec;
+  --navy:#1c3f6e; --gold:#a87c00; --chip:#e8edf3; --steel:#44546a; --pack:#8794a6;
+  --vapc:#b8620a; --liq:#2a6fd0; --liq-bg:rgba(42,111,208,.26); --liq-bg2:rgba(42,111,208,.42); --vap:#6f7f95;
+  --ok:#18803a; --weep:#a56d00; --ent:#c05410; --flood:#c4302b;
+  --ok-bg:rgba(24,128,58,.13); --weep-bg:rgba(176,120,0,.17); --ent-bg:rgba(192,84,16,.17); --flood-bg:rgba(196,48,43,.17);
+  --op:#c4302b;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0f151c; --panel:#161e28; --cell:#1b2531; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#263241;
+    --navy:#9cc2f3; --gold:#e6b93e; --chip:#202b38; --steel:#8fa1b6; --pack:#6f7f93;
+    --vapc:#f0a85a; --liq:#6aa8ff; --liq-bg:rgba(106,168,255,.24); --liq-bg2:rgba(106,168,255,.40); --vap:#9aa9bd;
+    --ok:#5ccf80; --weep:#e2ad3b; --ent:#f08a4b; --flood:#ff8176;
+    --ok-bg:rgba(92,207,128,.15); --weep-bg:rgba(226,173,59,.18); --ent-bg:rgba(240,138,75,.18); --flood-bg:rgba(255,129,118,.18);
+    --op:#ff8176; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0f151c; --panel:#161e28; --cell:#1b2531; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#263241;
+  --navy:#9cc2f3; --gold:#e6b93e; --chip:#202b38; --steel:#8fa1b6; --pack:#6f7f93;
+  --vapc:#f0a85a; --liq:#6aa8ff; --liq-bg:rgba(106,168,255,.24); --liq-bg2:rgba(106,168,255,.40); --vap:#9aa9bd;
+  --ok:#5ccf80; --weep:#e2ad3b; --ent:#f08a4b; --flood:#ff8176;
+  --ok-bg:rgba(92,207,128,.15); --weep-bg:rgba(226,173,59,.18); --ent-bg:rgba(240,138,75,.18); --flood-bg:rgba(255,129,118,.18);
+  --op:#ff8176; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;
+  padding-block:18px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);width:100%}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:0;text-wrap:balance;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:75ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--navy);border-radius:5px;overflow:hidden}
+.seg button{font:inherit;font-weight:500;border:0;background:transparent;color:var(--navy);padding:7px 16px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel)}
+.btn{font:inherit;font-size:13.5px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:6px 11px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.btn[aria-pressed="true"]{border-color:var(--navy)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted)}
+.app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(330px,0.9fr);gap:16px;align-items:start}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px;min-width:0}
+@media (min-width:901px){.stage.sticky{position:sticky;top:calc(10px + env(safe-area-inset-top,0px))}}
+#col{display:block;width:100%;height:auto;max-height:calc(100vh - 90px);font-family:var(--sans)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:6px 6px 0;font-size:12.5px;color:var(--ink)}.legend span{display:inline-flex;align-items:center;gap:6px}.legend svg{width:34px;height:16px;flex:none}
+.cap{margin:4px 6px 2px;font-size:12.5px;color:var(--muted)}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.group{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px 14px;min-width:0}
+.group h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px}
+/* regime */
+.chip{display:inline-block;font-weight:600;font-size:14px;padding:3px 10px;border-radius:4px;border:1.5px solid currentColor}
+.chip.weep{color:var(--weep);background:var(--weep-bg)} .chip.ok{color:var(--ok);background:var(--ok-bg)}
+.chip.ent{color:var(--ent);background:var(--ent-bg)} .chip.flood{color:var(--flood);background:var(--flood-bg)}
+.rhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}
+.rhead .pct{font-family:var(--mono);font-size:14px;color:var(--muted)}
+.strip{position:relative;display:flex;height:16px;border-radius:3px;overflow:hidden;border:1px solid var(--rule);margin:2px 0 14px}
+.strip i{display:block;height:100%}
+.strip .p{position:absolute;top:-3px;width:3px;height:20px;background:var(--ink);transform:translateX(-1.5px);border-radius:1px}
+.ticks{position:relative;height:14px;margin:-12px 0 8px;font-size:11px;color:var(--muted);font-family:var(--mono)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+#rtext{margin:0;font-size:14px}
+#rtext2{margin:6px 0 0;font-size:13px;color:var(--muted)}
+/* sliders */
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:10px;align-items:baseline}
+.sl label{font-size:14px}
+.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:4px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.sep{border:0;border-top:1px solid var(--rule);margin:8px 0}
+/* numbers */
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}
+dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px;font-variant-numeric:tabular-nums}
+dl.nums dd.bad{color:var(--flood);font-weight:600} dl.nums dd.good{color:var(--ok);font-weight:600}
+.tag{font-family:var(--sans);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border:1px solid var(--rule);border-radius:3px;padding:0 4px;margin-left:6px;white-space:nowrap}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+/* plots */
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.charts .wide{grid-column:1/-1}
+@media (max-width:900px){.charts{grid-template-columns:minmax(0,1fr)}}
+.charts h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:4px 8px 2px}
+.charts svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+#notes ul{margin:6px 0 0;padding-left:20px} #notes li{margin:3px 0}
+#notes p{margin:0 0 6px}
+.warnbox{border-left:4px solid var(--gold);padding-left:12px}
+/* svg classes */
+.wallfill{fill:var(--cell)} .wall{fill:none;stroke:var(--steel);stroke-width:2.5}
+.equip{fill:var(--cell);stroke:var(--steel);stroke-width:2} .pipeln{stroke:var(--steel);stroke-width:2.4;fill:none}
+.plate{stroke:var(--steel);stroke-width:3;fill:none}
+.holes{stroke:var(--cell);stroke-width:3.4;fill:none}
+.weir{fill:var(--steel)}
+.froth{fill:var(--liq-bg)} .froth-top{stroke:var(--liq);stroke-width:1.4;fill:none}
+.dcl{fill:var(--liq-bg2)} .dcl.fl{fill:var(--flood-bg);stroke:var(--flood);stroke-width:1}
+.pool{fill:var(--liq-bg2)}
+.fl-liq{fill:var(--liq-bg2)}
+.ps{stroke:var(--liq);stroke-width:2;stroke-linecap:round;fill:none}
+.pv{fill:none;stroke:var(--vapc);stroke-width:1.2} .pl{fill:var(--liq)}
+.lbl{font-size:11.5px;fill:var(--ink)} .lbl.sm{font-size:10.5px;fill:var(--muted)}
+.lead{stroke:var(--muted);stroke-width:1;fill:none}
+.dim{stroke:var(--navy);stroke-width:1.3;fill:none} .dimt{font-size:12px;font-weight:600;fill:var(--navy)}
+.arrow{stroke:var(--steel);stroke-width:2;fill:none} .arrowhead{fill:var(--steel)}
+.pipe{fill:var(--cell);stroke:var(--steel);stroke-width:2}
+.axis{stroke:var(--muted);stroke-width:1;fill:none} .gridl{stroke:var(--grid);stroke-width:1;fill:none}
+.ct{font-size:10.5px;fill:var(--muted)} .ct.b{fill:var(--ink)} .cl{font-size:11.5px;fill:var(--ink)}
+.curve1{stroke:var(--navy);stroke-width:2.2;fill:none} .curve2{stroke:var(--gold);stroke-width:2.2;fill:none}
+.eqc{stroke:var(--navy);stroke-width:2.2;fill:none} .opl{stroke:var(--op);stroke-width:1.8;fill:none}
+.diag{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3;fill:none}
+.stair{stroke:var(--liq);stroke-width:1.5;fill:none} .stair.dash{stroke:var(--muted);stroke-dasharray:3 3}
+.mk{stroke:var(--ink);stroke-width:1.4;fill:none} .mkdot{fill:var(--ink)}
+.ref{stroke:var(--muted);stroke-width:1;stroke-dasharray:5 4;fill:none}
+.flline{stroke:var(--flood);stroke-width:1.6;stroke-dasharray:6 4;fill:none}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+@media (max-width:900px){#col{max-height:64vh}}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">CHE 316 · Module 6 · Contacting equipment</div>
+    <h1>Column Operation Explorer</h1>
+    <p>Move the vapor and liquid rates and watch a tray or packed column pass through weeping, normal operation, entrainment and flooding. The first view uses the numbers from Examples 6-1 and 6-2.</p>
+  </header>
+
+  <div class="bar" role="group" aria-label="Controls">
+    <div class="seg" role="group" aria-label="Column type">
+      <button type="button" id="m-tray" aria-pressed="true">Tray column</button>
+      <button type="button" id="m-pack" aria-pressed="false">Packed column</button>
+    </div>
+    <button type="button" class="btn" id="b-play" aria-pressed="true">Pause animation</button>
+    <button type="button" class="btn" id="b-reset">Reset to example</button>
+    <label class="chk"><input type="checkbox" id="c-lbl" checked> Show labels</label>
+    <label class="chk" id="lbl-eq"><input type="checkbox" id="c-eq" checked> Show condenser and reboiler</label>
+  </div>
+
+  <div class="app">
+    <section class="stage sticky" aria-label="Column schematic">
+      <svg id="col" viewBox="0 0 680 730" role="img" aria-labelledby="coltitle">
+        <title id="coltitle">Animated schematic of the column</title>
+        <defs>
+          <marker id="ah" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0 L8 4 L0 8z" class="arrowhead"/></marker>
+          <pattern id="packpat" width="15" height="15" patternUnits="userSpaceOnUse">
+            <circle cx="7.5" cy="7.5" r="4.6" fill="none" stroke="var(--pack)" stroke-width="1.3"/>
+            <path d="M2.5 13 Q7.5 7 12.5 13" fill="none" stroke="var(--pack)" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <g id="s-static"></g>
+        <g id="parts"></g>
+        <g id="s-labels"></g>
+      </svg>
+      <div class="legend" aria-label="Legend">
+        <span><svg viewBox="0 0 34 16" aria-hidden="true"><circle cx="9" cy="8" r="2.6" fill="none" stroke="var(--vapc)" stroke-width="1.4"/><path d="M22 13 V3 M18.5 6.5 L22 2.5 L25.5 6.5" fill="none" stroke="var(--vapc)" stroke-width="1.6"/></svg>Vapor bubbles rising (small open rings)</span>
+        <span><svg viewBox="0 0 34 16" aria-hidden="true"><path d="M9 2 V13" stroke="var(--liq)" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M22 3 V13 M18.5 9.5 L22 13.5 L25.5 9.5" fill="none" stroke="var(--liq)" stroke-width="1.6"/></svg>Liquid falling or crossing the tray (blue streaks)</span>
+        <span><svg viewBox="0 0 34 16" aria-hidden="true"><circle cx="9" cy="8" r="3" fill="var(--liq)"/><path d="M22 13 V3 M18.5 6.5 L22 2.5 L25.5 6.5" fill="none" stroke="var(--liq)" stroke-width="1.6"/></svg>Droplets carried up (blue dots, entrainment)</span>
+      </div>
+      <p class="cap" id="colcap"></p>
+    </section>
+
+    <div class="panel">
+      <section class="group" id="regime" aria-label="Operating regime">
+        <h2>Operating regime</h2>
+        <div class="rhead"><span class="chip ok" id="rchip" aria-live="polite">Normal operation</span><span class="pct" id="rpct"></span></div>
+        <div class="strip" id="rstrip" aria-hidden="true"></div>
+        <div class="ticks" id="rticks" aria-hidden="true"></div>
+        <p id="rtext"></p>
+        <p id="rtext2"></p>
+      </section>
+      <section class="group" id="ctrl" aria-label="Inputs">
+        <h2>Inputs</h2>
+        <div id="sliders"></div>
+        <div class="btns" id="sizebtns"></div>
+      </section>
+      <section class="group" aria-label="Live numbers">
+        <h2>Live numbers</h2>
+        <dl class="nums" id="nums"></dl>
+      </section>
+    </div>
+  </div>
+
+  <div class="charts">
+    <section class="stage wide"><h2>Operating window at this diameter and L/V</h2><svg id="ch-win" viewBox="0 0 660 380" role="img" aria-label="Pressure drop and efficiency against vapor rate"></svg></section>
+    <section class="stage"><h2>Stages needed (McCabe–Thiele)</h2><svg id="ch-mt" viewBox="0 0 360 380" role="img" aria-label="McCabe-Thiele diagram"></svg></section>
+    <section class="stage"><h2>Composition along the column</h2><svg id="ch-prof" viewBox="0 0 360 380" role="img" aria-label="Composition against height"></svg></section>
+  </div>
+
+  <section class="group warnbox" id="notes">
+    <h2>What is calculated and what is illustrative</h2>
+    <p><strong>From your Module 6 notes.</strong> The flow parameter F<sub>LV</sub>; the Fair chart reading C<sub>sb,f</sub> = 0.36 ft/s at F<sub>LV</sub> = 0.0546 and 24-in. spacing; the surface-tension correction (σ/20)<sup>0.2</sup>; u<sub>flood</sub>; the fraction of the column area open to vapor (0.90) and D<sub>T</sub> (Example 6-1); the Eckert ordinate Y and the α/β pressure-drop equation with α = 0.52 and β = 0.16 (Example 6-2); and the height formula Z = N·H + 7 + 20 (Example 6-1).</p>
+    <p><strong>Illustrative, not a validated hydraulic model.</strong> The regime boundaries, the efficiency curve, the relative tray pressure drop, the packed HETP curve and all the animation are drawn to show the trends. Treat the boundaries as classroom guides, not design limits.</p>
+    <ul>
+      <li>Regimes: normal operation is 50 to 85% of flooding, with weeping or poor wetting below it, entrainment or loading above it, and flooding at 100%. The design point in the notes is 75%. The efficiency shape and the relative tray pressure drop are assumed. C<sub>sb,f</sub> changes with F<sub>LV</sub> through a local slope of −0.15 anchored on the 0.36 reading.</li>
+      <li>Packed column: the flooding ordinate Y<sub>fl</sub> = 0.20 and the HETP of 1.5 ft are assumed, because Example 6-2 reads the Eckert chart only at 0.5 in. water per foot and sizes only the diameter. Change them in the inputs to see the effect.</li>
+      <li>Separation: a constant relative volatility of 2.35 is assumed for hexane–heptane, with x<sub>D</sub> = 0.999, x<sub>B</sub> = 0.001, z = 0.5 and a saturated liquid feed. The overall efficiency of 0.59 at 75% of flooding is an assumed typical value. The bottoms stay at 0.001 and the top purity responds to the stages the column can supply. The stage count includes the reboiler.</li>
+      <li>Flows: the vapor rate sets the distillate through D = V − L, and the feed follows from the 50/50 split (F = 2D, B = D). At V = 2500 and L/V = 0.8 this gives the F = 1000 and D = 500 lbmol/h of the examples.</li>
+    </ul>
+    <p style="margin-top:8px;color:var(--muted);font-size:13px">Sources: CHE 316 Module 6 notes (Examples 6-1 and 6-2) and the Eckert generalized pressure-drop chart.</p>
+  </section>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const fx = (n, d) => (isFinite(n) ? n.toFixed(d) : '—');
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* ---------- constants from Examples 6-1 and 6-2 ---------- */
+const K = { rhoL: 0.659 * 62.4, MW: 86.17, sigma: 13.2, mu: 0.22, gc: 32.2, Cf: 98, alpha: 0.52, beta: 0.16,
+  eta: 0.90, rhoW: 0.9783, SG: 0.659, Csb0: 0.36, LV0: 0.8, Rg: 1.314, T: 342, p: 1.0,
+  xD: 0.999, xB: 0.001, z: 0.5, aVol: 2.35, H: 2, Zdis: 7, Zpool: 20, V0: 2500 };
+K.rhoV = K.p * K.MW / (K.Rg * K.T);
+K.K1 = Math.pow(K.sigma / 20, 0.2);
+K.psi = K.rhoW / K.SG;
+K.F0 = K.LV0 * Math.sqrt(K.rhoV / K.rhoL);
+K.muTerm = Math.pow(K.mu, 0.2);
+
+const DEF = { V: 2500, LV: 0.8, tray: { D: 11.03, N: 42 }, pack: { D: 14.54, Zbed: 36, Kfl: 0.20, H0: 1.5 } };
+
+/* ---------- hydraulic models ---------- */
+const gT = f => {
+  const lo = 1 / (1 + Math.exp(-(f - 0.36) / 0.07));
+  const hi = f <= 1 ? 1 - 0.55 * ss(0.85, 1, f) : 0.45 * Math.exp(-(f - 1) / 0.08);
+  return lo * hi;
+};
+const G75 = gT(0.75);
+const effTray = f => 0.59 * gT(f) / G75;                         // illustrative shape, 0.59 at 75 %
+const dpTray = f => f <= 1 ? 0.45 + 0.55 * (f / 0.75) ** 2 : 0.45 + 0.55 / 0.5625 + 6 * (f - 1);   // relative, illustrative
+const hetpShape = f => 1 + 2 * Math.max(0, (0.5 - f) / 0.5) ** 2 + 40 * Math.max(0, f - 0.9) ** 2;
+
+function tray(V, LV, D) {
+  const FLV = LV * Math.sqrt(K.rhoV / K.rhoL);
+  const Csb = K.Csb0 * Math.pow(FLV / K.F0, -0.15);
+  const uf = Csb * K.K1 * Math.sqrt((K.rhoL - K.rhoV) / K.rhoV);
+  const Anet = K.eta * Math.PI * D * D / 4;
+  const WV = V * K.MW / 3600, Q = WV / K.rhoV, u = Q / Anet, f = u / uf;
+  return { FLV, Csb, uf, Anet, WV, Q, u, f, E: effTray(f), dp: dpTray(f) };
+}
+function pack(V, LV, D, Kfl, H0) {
+  const FLV = LV * Math.sqrt(K.rhoV / K.rhoL);
+  const A = Math.PI * D * D / 4, G = V * K.MW / 3600 / A, L = LV * G;
+  const dp = K.alpha * Math.pow(10, K.beta * L) * G * G / K.rhoV;          // in. water / ft (Example 6-2, Solution B)
+  const Y = G * G * K.Cf * K.psi * K.muTerm / (K.rhoV * K.rhoL * K.gc);   // Eckert ordinate
+  const Gfl = Math.sqrt(Kfl * K.rhoV * K.rhoL * K.gc / (K.Cf * K.psi * K.muTerm));
+  const f = G / Gfl;
+  return { FLV, A, G, L, dp, Y, Gfl, f, hetp: H0 * hetpShape(f) };
+}
+function sizeDpack(V, LV, target) {
+  let lo = 4, hi = 40;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; (pack(V, LV, m, 0.2, 1).dp > target ? lo = m : hi = m); }
+  return (lo + hi) / 2;
+}
+function sizeDtray(V, LV, fT) {
+  const t = tray(V, LV, 1); return Math.sqrt(t.f / fT) * 1;   // f scales as 1/D^2
+}
+
+/* ---------- separation: McCabe-Thiele, constant relative volatility ---------- */
+const eqY = x => K.aVol * x / (1 + (K.aVol - 1) * x);
+const LVmin = (K.xD - eqY(K.z)) / (K.xD - K.z);
+const ladCache = {};
+function ladder(LV) {
+  const key = LV.toFixed(4); if (ladCache[key]) return ladCache[key];
+  const { xD, xB, z } = K;
+  const yf = LV * z + (1 - LV) * xD, sS = (yf - xB) / (z - xB), bE = (1 - LV) * xD;
+  const xs = [xB], ys = [eqY(xB)]; let pinch = false;
+  for (let k = 0; k < 400; k++) {
+    const y = ys[ys.length - 1]; if (y >= 0.99999) break;
+    const x = y < yf ? xB + (y - xB) / sS : (y - bE) / LV;
+    if (x - xs[xs.length - 1] < 1e-6) { pinch = true; break; }
+    xs.push(x); ys.push(eqY(x));
+  }
+  let Nreq = Infinity, kf = null;
+  for (let i = 1; i < ys.length; i++) if (ys[i] >= xD) { Nreq = i + (xD - ys[i - 1]) / (ys[i] - ys[i - 1]); break; }
+  for (let i = 0; i < xs.length; i++) if (xs[i] >= z) { kf = i + 1; break; }
+  return (ladCache[key] = { xs, ys, Nreq, kf, pinch, yf, sS, bE, LV });
+}
+function ytop(lad, N) {
+  const n = lad.ys.length; if (N <= 1) return lad.ys[0];
+  const i = Math.min(Math.floor(N) - 1, n - 1), fr = N - Math.floor(N);
+  if (i >= n - 1) return lad.ys[n - 1];
+  return lad.ys[i] + fr * (lad.ys[i + 1] - lad.ys[i]);
+}
+
+/* ---------- state ---------- */
+const S = { equip: true, mode: 'tray', V: DEF.V, LV: DEF.LV, tray: { ...DEF.tray }, pack: { ...DEF.pack }, labels: true, play: true };
+const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reduce) S.play = false;
+let R = null;   // current results
+
+function compute() {
+  const lad = ladder(S.LV);
+  let r;
+  if (S.mode === 'tray') {
+    const t = tray(S.V, S.LV, S.tray.D), N = S.tray.N;
+    const avail = N * t.E;
+    r = { ...t, mode: 'tray', Navail: avail, Zcol: N * K.H + K.Zdis + K.Zpool };
+  } else {
+    const p = pack(S.V, S.LV, S.pack.D, S.pack.Kfl, S.pack.H0);
+    r = { ...p, mode: 'pack', Navail: S.pack.Zbed / p.hetp, Zcol: S.pack.Zbed };
+  }
+  r.lad = lad; r.Nreq = lad.Nreq;
+  r.yTop = ytop(lad, r.Navail);
+  r.meets = r.yTop >= K.xD - 1e-9 && isFinite(lad.Nreq) && r.Navail >= lad.Nreq - 1e-9;
+  r.Dflow = S.V * (1 - S.LV); r.Fflow = r.Dflow / 0.5; r.Lflow = S.LV * S.V;
+  r.reg = regime(r.f);
+  return r;
+}
+const TB = { tray: [0.50, 0.85, 1.0], pack: [0.50, 0.85, 1.0] };
+function regime(f) { const b = TB[S.mode]; return f < b[0] ? 0 : f < b[1] ? 1 : f < b[2] ? 2 : 3; }
+const RNAME = { tray: ['Weeping', 'Normal operation', 'Entrainment', 'Flooding'], pack: ['Poor wetting', 'Normal operation', 'Loading', 'Flooding'] };
+const RCLS = ['weep', 'ok', 'ent', 'flood'];
+const RTEXT = {
+  tray: ['Vapor flow is too low to hold the liquid on the tray, so liquid drips through the holes and skips the contact. Efficiency falls.',
+    'Vapor bubbles through a liquid layer on each tray. Liquid crosses to the weir and drops down the downcomer to the tray below.',
+    'Vapor lifts droplets up to the tray above. Liquid travels the wrong way, efficiency falls and pressure drop climbs. This is above the 85% limit.',
+    'Liquid backs up in the downcomers and fills the space between trays. Pressure drop jumps and the separation collapses.'],
+  pack: ['The load is too low to keep the packing wet. Liquid runs down a few channels and the vapor bypasses it, so HETP rises.',
+    'A liquid film covers the packing while vapor passes through the open space.',
+    'The liquid film thickens and starts to block the vapor space, so pressure drop rises faster than G′². This is above the 85% limit.',
+    'Liquid fills the bed and is carried out of the top. Pressure drop rises steeply and the separation collapses.']
+};
+
+/* ---------- controls ---------- */
+const SL = {
+  tray: [
+    { id: 'V', lab: 'Vapor rate V', min: 800, max: 4200, step: 25, get: () => S.V, set: v => S.V = v, out: v => `${fx(v, 0)} lbmol/h`, sub: () => `${fx(R.WV, 1)} lb/s of vapor, ${fx(R.Q, 0)} ft³/s` },
+    { id: 'LV', lab: 'Liquid-to-vapor ratio L/V', min: 0.55, max: 0.95, step: 0.01, get: () => S.LV, set: v => S.LV = v, out: v => v.toFixed(2), sub: () => `L = ${fx(R.Lflow, 0)} lbmol/h, minimum L/V ≈ ${fx(LVmin, 2)}` },
+    { id: 'D', lab: 'Column diameter D_T', min: 8, max: 18, step: 0.01, get: () => S.tray.D, set: v => S.tray.D = v, out: v => `${fx(v, 2)} ft`, sub: () => 'Example 6-1: 11.03 ft, built as 11.5 ft' },
+    { id: 'N', lab: 'Actual trays N', min: 20, max: 60, step: 1, get: () => S.tray.N, set: v => S.tray.N = v, out: v => `${v} trays`, sub: () => 'Example 6-1: 42 trays, 2 ft spacing' }
+  ],
+  pack: [
+    { id: 'V', lab: 'Vapor rate V', min: 800, max: 4200, step: 25, get: () => S.V, set: v => S.V = v, out: v => `${fx(v, 0)} lbmol/h`, sub: () => `${fx(R.G * R.A, 1)} lb/s of vapor` },
+    { id: 'LV', lab: 'Liquid-to-vapor ratio L/V', min: 0.55, max: 0.95, step: 0.01, get: () => S.LV, set: v => S.LV = v, out: v => v.toFixed(2), sub: () => `L = ${fx(R.Lflow, 0)} lbmol/h, minimum L/V ≈ ${fx(LVmin, 2)}` },
+    { id: 'D', lab: 'Column diameter D_T', min: 8, max: 20, step: 0.01, get: () => S.pack.D, set: v => S.pack.D = v, out: v => `${fx(v, 2)} ft`, sub: () => 'Example 6-2: 14.54 ft (chart), 13.7 ft (α/β)' },
+    { id: 'Z', lab: 'Packed height Z', min: 10, max: 70, step: 1, get: () => S.pack.Zbed, set: v => S.pack.Zbed = v, out: v => `${v} ft`, sub: () => 'assumed; Example 6-2 sizes the diameter only' },
+    { id: 'Kfl', lab: 'Flooding ordinate Y_fl', min: 0.15, max: 0.30, step: 0.01, get: () => S.pack.Kfl, set: v => S.pack.Kfl = v, out: v => v.toFixed(2), sub: () => 'assumed chart reading' },
+    { id: 'H0', lab: 'HETP at normal load', min: 0.8, max: 3, step: 0.1, get: () => S.pack.H0, set: v => S.pack.H0 = v, out: v => `${fx(v, 1)} ft`, sub: () => 'assumed for 1-in. saddles' }
+  ]
+};
+function buildControls() {
+  const box = $('#sliders'); box.innerHTML = '';
+  SL[S.mode].forEach(c => {
+    const d = document.createElement('div'); d.className = 'sl';
+    d.innerHTML = `<label for="sl-${c.id}">${c.lab.replace('D_T', 'D<sub>T</sub>').replace('Y_fl', 'Y<sub>fl</sub>')}</label><output id="sl-${c.id}-o" for="sl-${c.id}"></output><input type="range" id="sl-${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.get()}"><span class="sub" id="sl-${c.id}-s"></span>`;
+    box.appendChild(d);
+    d.querySelector('input').addEventListener('input', e => { c.set(+e.target.value); render(); });
+  });
+  const sb = $('#sizebtns'); sb.innerHTML = '';
+  const mk = (txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = txt; b.addEventListener('click', () => { fn(); syncSliders(); render(); }); sb.appendChild(b); };
+  if (S.mode === 'tray') mk('Size D<sub>T</sub> for 75% of flooding', () => { const t = tray(S.V, S.LV, 1); S.tray.D = clamp(Math.sqrt(t.f / 0.75), 8, 18); });
+  else {
+    mk('Size D<sub>T</sub> for 0.5 in./ft (α/β)', () => { S.pack.D = clamp(sizeDpack(S.V, S.LV, 0.5), 8, 20); });
+    mk('Use the chart value G′ = 0.360', () => { const G = 0.360; S.pack.D = clamp(Math.sqrt(4 * S.V * K.MW / 3600 / G / Math.PI), 8, 20); });
+  }
+}
+function syncSliders() { SL[S.mode].forEach(c => { const el = $('#sl-' + c.id); if (el) el.value = c.get(); }); }
+function updateSliderText() {
+  SL[S.mode].forEach(c => { const o = $('#sl-' + c.id + '-o'), s = $('#sl-' + c.id + '-s'); if (o) o.textContent = c.out(c.get()); if (s) s.textContent = c.sub(); });
+}
+
+/* ---------- readouts ---------- */
+function numbers() {
+  const rows = [], H = t => rows.push(['hd', t]), A = (l, v, cls, tag) => rows.push(['row', l, v, cls || '', tag || '']);
+  if (R.mode === 'tray') {
+    H('Hydraulics (Example 6-1 method)');
+    A('Flow parameter F<sub>LV</sub>', fx(R.FLV, 4));
+    A('Fair chart C<sub>sb,f</sub>', `${fx(R.Csb, 3)} ft/s`, '', 'local fit');
+    A('Flooding velocity u<sub>flood</sub>', `${fx(R.uf, 2)} ft/s`);
+    A('Design velocity u (net area)', `${fx(R.u, 2)} ft/s`);
+    A('Fraction of flooding', `${fx(R.f * 100, 0)}%`, R.f > 1 ? 'bad' : '');
+    A('Net area A<sub>net</sub>', `${fx(R.Anet, 1)} ft²`);
+    A('Pressure drop per tray, relative', fx(R.dp, 2), '', 'illustrative');
+    A('Overall efficiency E<sub>O</sub>', fx(R.E, 2), '', 'illustrative');
+    H('Separation');
+    A('Equilibrium stages provided', `${fx(R.Navail, 1)}  (${S.tray.N} × ${fx(R.E, 2)})`);
+  } else {
+    H('Hydraulics (Example 6-2 method)');
+    A('Flow parameter F<sub>LV</sub>', fx(R.FLV, 4));
+    A('Gas mass velocity G′', `${fx(R.G, 3)} lb/(s·ft²)`);
+    A('Liquid mass velocity L′', `${fx(R.L, 3)} lb/(s·ft²)`);
+    A('Eckert ordinate Y', fx(R.Y, 3));
+    A('Flooding velocity G′<sub>fl</sub>', `${fx(R.Gfl, 3)} lb/(s·ft²)`, '', 'assumed Y<sub>fl</sub>');
+    A('Fraction of flooding', `${fx(R.f * 100, 0)}%`, R.f > 1 ? 'bad' : '');
+    A('Pressure drop (α/β equation)', `${fx(R.dp, 2)} in. water/ft`);
+    A('Column area', `${fx(R.A, 1)} ft²`);
+    A('HETP at this load', `${fx(R.hetp, 2)} ft`, '', 'illustrative');
+    H('Separation');
+    A('Equilibrium stages provided', `${fx(R.Navail, 1)}  (${fx(S.pack.Zbed, 0)} ft ÷ ${fx(R.hetp, 2)})`);
+  }
+  A('Equilibrium stages required', isFinite(R.Nreq) ? fx(R.Nreq, 1) : 'infinite (below minimum L/V)', R.lad.pinch ? 'bad' : '');
+  A('Top purity (hexane, mole fraction)', R.yTop >= 0.99995 ? '> 0.9999' : R.yTop < 0.5 ? 'below the feed, 0.5' : fx(R.yTop, 4), R.meets ? 'good' : 'bad');
+  A('Specification x<sub>D</sub> = 0.999', R.meets ? 'met' : 'not met', R.meets ? 'good' : 'bad');
+  H('Flows and size');
+  A('Distillate D = V − L', `${fx(R.Dflow, 0)} lbmol/h`);
+  A('Feed F implied by the 50/50 split', `${fx(R.Fflow, 0)} lbmol/h`);
+  A(R.mode === 'tray' ? 'Column height Z' : 'Packed height Z', `${fx(R.Zcol, 0)} ft`);
+  if (R.mode === 'tray') A('Z / D<sub>T</sub>', fx(R.Zcol / S.tray.D, 1));
+  $('#nums').innerHTML = rows.map(r => r[0] === 'hd' ? `<div class="hd">${r[1]}</div>` :
+    `<dt>${r[1]}${r[4] ? `<span class="tag">${r[4]}</span>` : ''}</dt><dd class="${r[3]}">${r[2]}</dd>`).join('');
+}
+let lastReg = -1, lastMode = '';
+function regimeUI() {
+  const b = TB[S.mode], max = 1.3, reg = R.reg;
+  const bands = [0, ...b, max];
+  $('#rstrip').innerHTML = [0, 1, 2, 3].map(i => `<i style="width:${(bands[i + 1] - bands[i]) / max * 100}%;background:var(--${RCLS[i]}-bg)"></i>`).join('') +
+    `<span class="p" style="left:${clamp(R.f / max, 0, 1) * 100}%"></span>`;
+  if (lastMode !== S.mode) {
+    $('#rticks').innerHTML = [0, ...b].map(v => `<span style="left:${v / max * 100}%">${Math.round(v * 100)}%</span>`).join('');
+  }
+  const chip = $('#rchip');
+  if (reg !== lastReg || lastMode !== S.mode) { chip.textContent = RNAME[S.mode][reg]; chip.className = 'chip ' + RCLS[reg]; $('#rtext').textContent = RTEXT[S.mode][reg]; }
+  $('#rpct').textContent = `${fx(R.f * 100, 0)}% of flooding`;
+  let t2 = '';
+  if (R.lad.pinch || S.LV <= LVmin + 0.005) t2 = `L/V is at or below the minimum (about ${fx(LVmin, 2)}). The stages pinch at the feed and the 99.9% top product cannot be reached.`;
+  else if (!R.meets) t2 = `The column supplies ${fx(R.Navail, 1)} stages and the specification needs ${fx(R.Nreq, 1)}, so the top product falls to ${R.yTop < 0.5 ? 'less than the feed composition' : fx(R.yTop, 4)}.`;
+  else t2 = `Specification met with ${fx(R.Navail - R.Nreq, 1)} spare stages.`;
+  $('#rtext2').textContent = t2;
+  lastReg = reg; lastMode = S.mode;
+}
+
+/* ---------- schematic geometry ---------- */
+const X0 = 130, X1 = 330, CX = 230, RAD = 100, APEX = 46, YTT = APEX + RAD, YBT = 578, ABOT = YBT + RAD, YP = 548, NT = 6, SP = 60;
+const yT = i => 196 + SP * i;
+const hw = y => y < YTT ? Math.sqrt(Math.max(0, RAD * RAD - (YTT - y) ** 2)) : y > YBT ? Math.sqrt(Math.max(0, RAD * RAD - (y - YBT) ** 2)) : RAD;
+const SHELL = `M${X0} ${YBT} V${YTT} A${RAD} ${RAD} 0 0 1 ${X1} ${YTT} V${YBT} A${RAD} ${RAD} 0 0 1 ${X0} ${YBT} Z`;
+const frothH = f => Math.min(54, 10 + 6 * ss(0.1, 0.5, f) + 36 * ss(0.55, 1.0, f) + 10 * ss(1.0, 1.1, f));
+const dcBottom = i => i < NT - 1 ? yT(i + 1) - 6 : YP - 2;
+const AH = 'marker-end="url(#ah)"';
+const shellBack = () => `<clipPath id="shellclip"><path d="${SHELL}"/></clipPath><path class="wallfill" d="${SHELL}"/>` +
+  `<rect class="pool" x="${X0}" y="${YP}" width="${X1 - X0}" height="${ABOT - YP}" clip-path="url(#shellclip)"/><line class="froth-top" x1="${X0 + 1}" x2="${X1 - 1}" y1="${YP}" y2="${YP}"/>`;
+const shellFront = () => `<path class="wall" d="${SHELL}"/>`;
+
+function leader(side, px, py, lines, ty) {
+  const x = side === 'R' ? 340 : 124, tx = side === 'R' ? 346 : 118, anchor = side === 'R' ? 'start' : 'end';
+  const txt = lines.map((l, i) => `<tspan x="${tx}" dy="${i ? 13 : 0}">${l}</tspan>`).join('');
+  return `<path class="lead" d="M${px} ${py} L${x} ${ty - 4} "/><text class="lbl" x="${tx}" y="${ty}" text-anchor="${anchor}">${txt}</text>`;
+}
+function leftLead(px, py, lines, ty) {
+  const txt = lines.map((l, i) => `<tspan x="120" dy="${i ? 13 : 0}">${l}</tspan>`).join('');
+  return `<path class="lead" d="M${px} ${py} L124 ${ty - 4}"/><text class="lbl" x="120" y="${ty}" text-anchor="end">${txt}</text>`;
+}
+const bottomsStub = () => `<path class="arrow" d="M328 600 H372" ${AH}/><text class="lbl" x="378" y="604">Bottoms</text>`;
+
+function equipStatic() {
+  const V = S.V, L = R.Lflow, D = R.Dflow, B = R.Fflow - R.Dflow, n = v => fx(v, 0);
+  let s = '';
+  // top: vapor line, condenser, reflux drum
+  s += `<path class="pipeln" d="M230 16 V10 H515 V43" ${AH}/><text class="lbl" x="372" y="28" text-anchor="middle">Vapor V = ${n(V)} lbmol/h</text>`;
+  s += `<circle class="equip" cx="515" cy="70" r="24"/><path class="pipeln" style="stroke-width:1.8" d="M497 70 l6 -9 l6 18 l6 -18 l6 18 l6 -9"/><text class="lbl" x="546" y="74">Condenser</text>`;
+  s += `<path class="pipeln" d="M515 94 V103" ${AH}/><rect class="equip" x="480" y="104" width="70" height="32" rx="16"/><text class="lbl" x="515" y="153" text-anchor="middle">Reflux drum</text>`;
+  s += `<text class="lbl" x="405" y="114" text-anchor="middle">Reflux</text><text class="lbl sm" x="405" y="135" text-anchor="middle">L = ${n(L)} lbmol/h</text>`;
+  s += `<path class="pipeln" d="M550 120 H660" ${AH}/><text class="lbl" x="610" y="113" text-anchor="middle">Distillate</text><text class="lbl sm" x="610" y="136" text-anchor="middle">D = ${n(D)} lbmol/h</text>`;
+  // bottom: sump liquid to reboiler, vapor back, bottoms product
+  s += `<path class="pipeln" d="M328 600 H490" ${AH}/><circle class="equip" cx="515" cy="600" r="24"/><path class="pipeln" style="stroke-width:1.8" d="M497 600 l6 -9 l6 18 l6 -18 l6 18 l6 -9"/><text class="lbl" x="546" y="604">Reboiler</text>`;
+  s += `<path class="pipeln" d="M515 576 V520 H331" ${AH}/><text class="lbl" x="423" y="513" text-anchor="middle">Boil-up vapor</text>`;
+  s += `<path class="pipeln" d="M440 600 V662" ${AH}/><text class="lbl" x="440" y="678" text-anchor="middle">Bottoms</text><text class="lbl sm" x="440" y="691" text-anchor="middle">B = ${n(B)} lbmol/h</text>`;
+  return s;
+}
+
+function trayStatic() {
+  const f = R.f, hF = frothH(f), dcH = 14 + 38 * ss(0.85, 1.05, f), fl = f >= 1;
+  let s = shellBack();
+  s += `<line class="ref" x1="${X0}" x2="${X1}" y1="${YTT}" y2="${YTT}"/><line class="ref" x1="${X0}" x2="${X1}" y1="${YBT}" y2="${YBT}"/>`;
+  s += `<rect class="pipe" x="222" y="16" width="16" height="32"/>`;
+  for (let i = 0; i < NT; i++) {
+    const y = yT(i), Rt = i % 2 === 0, x0 = Rt ? X0 : 160, x1 = Rt ? 300 : X1;
+    const fx0 = Rt ? X0 + 2 : 162;
+    s += `<rect class="froth" x="${fx0}" y="${y - hF}" width="${x1 - fx0 - 2}" height="${hF}"/><line class="froth-top" x1="${fx0}" x2="${x1 - 2}" y1="${y - hF}" y2="${y - hF}"/>`;
+    const dx = Rt ? 302 : X0 + 2, dwid = 26;
+    s += `<rect class="dcl${fl ? ' fl' : ''}" x="${dx}" y="${dcBottom(i) - dcH}" width="${dwid}" height="${dcH}"/>`;
+    s += `<line class="plate" x1="${x0}" x2="${x1}" y1="${y}" y2="${y}"/><line class="holes" x1="${x0 + 10}" x2="${x1 - 10}" y1="${y}" y2="${y}" stroke-dasharray="2.5 7"/>`;
+    const wx = Rt ? 298 : 159;
+    s += `<rect class="weir" x="${wx}" y="${y - 16}" width="3" height="16"/><line class="plate" style="stroke-width:2" x1="${Rt ? 300 : 160}" x2="${Rt ? 300 : 160}" y1="${y}" y2="${dcBottom(i)}"/>`;
+  }
+  s += shellFront();
+  const fi = feedTray(), ry = yT(0) - hF - 6;
+  s += S.equip ? `<path class="arrow" d="M480 120 H150 V${ry}" ${AH}/>` : `<path class="arrow" d="M150 104 V${ry}" ${AH}/><path class="arrow" d="M230 14 V2" ${AH}/>`;
+  s += `<path class="arrow" d="M62 ${yT(fi) - 22} H${X0 - 2}" ${AH}/>`;
+  s += S.equip ? equipStatic() : bottomsStub();
+  return s;
+}
+function feedTray() {
+  const lad = R.lad; const nUse = Math.max(2, Math.min(R.Navail, isFinite(lad.Nreq) ? lad.Nreq : R.Navail));
+  const frac = clamp(((lad.kf || nUse / 2) - 1) / Math.max(1, nUse - 1), 0, 1);
+  return clamp(Math.round((1 - frac) * (NT - 1)), 1, NT - 2);   // stage 1 is at the bottom
+}
+function trayLabels() {
+  const fi = feedTray(), hF = frothH(R.f);
+  let s = '';
+  s += leader('R', 300, 100, ['Disengagement', `space, ${K.Zdis} ft`], 76);
+  s += leader('R', 301, yT(0) - 8, ['Outlet weir'], yT(0) - 14);
+  s += leader('R', 316, yT(0) + 30, ['Downcomer'], yT(0) + 34);
+  s += leader('R', 285, yT(2) - hF * 0.5, ['Froth on', 'the tray'], yT(2) - 25);
+  s += leftLead(240, yT(5), ['Holes in the', 'tray plate'], yT(5) + 22);
+  s += `<text class="lbl" x="${X0 - 4}" y="${yT(fi) - 28}" text-anchor="end" style="font-weight:600">Feed</text>`;
+  if (!S.equip) s += `<text class="lbl" x="142" y="100" text-anchor="end">Reflux</text><text class="lbl" x="246" y="34">Vapor out</text>`;
+  s += `<path class="dim" d="M350 ${yT(3)} V${yT(4)}"/><path class="dim" d="M345 ${yT(3)} h10 M345 ${yT(4)} h10"/><text class="dimt" x="358" y="${yT(3) + 26}">H = ${K.H} ft</text><text class="lbl sm" x="358" y="${yT(3) + 39}">tray spacing</text>`;
+  s += leader('R', 320, YP + 14, ['Liquid pool', `(sump), ${K.Zpool} ft`], YP - 4);
+  return s;
+}
+function dimZ(a, b, t) {
+  return `<path class="ref" d="M22 ${a} H${X0} M22 ${b} H${X0}"/><path class="dim" d="M16 ${a} V${b}"/><path class="dim" d="M11 ${a} h10 M11 ${b} h10"/><text class="dimt" transform="translate(11 ${(a + b) / 2}) rotate(-90)" text-anchor="middle">${t}</text>`;
+}
+function dimD(D) {
+  const y = ABOT + 24;
+  return `<path class="dim" d="M${X0} ${y} H${X1}"/><path class="dim" d="M${X0} ${y - 5} v10 M${X1} ${y - 5} v10"/><text class="dimt" x="${CX}" y="${y + 18}" text-anchor="middle">D<tspan dy="3" font-size="9">T</tspan><tspan dy="-3"> = ${fx(D, 2)} ft</tspan></text>`;
+}
+
+/* packed schematic */
+const B1 = [190, 332], B2 = [368, 510], DIST = 164, YCOL = 350;
+function packStatic() {
+  const f = R.f, hold = 0.06 + 0.34 * ss(0.5, 1.0, f);
+  let s = shellBack();
+  s += `<rect class="pipe" x="222" y="16" width="16" height="32"/>`;
+  [B1, B2].forEach(b => {
+    s += `<rect x="${X0 + 1}" y="${b[0]}" width="${X1 - X0 - 2}" height="${b[1] - b[0]}" fill="url(#packpat)"/>`;
+    s += `<rect x="${X0 + 1}" y="${b[0]}" width="${X1 - X0 - 2}" height="${b[1] - b[0]}" fill="var(--liq)" opacity="${hold.toFixed(3)}"/>`;
+  });
+  if (f >= 1) { const ly = lerp(B1[0], 100, clamp((f - 1) / 0.2, 0, 1)); s += `<rect class="fl-liq" clip-path="url(#shellclip)" x="${X0 + 1}" y="${ly}" width="${X1 - X0 - 2}" height="${B1[0] - ly}"/><line class="froth-top" x1="${X0 + 1}" x2="${X1 - 1}" y1="${ly}" y2="${ly}"/>`; }
+  s += `<rect class="pipe" x="146" y="${DIST - 6}" width="168" height="8"/>`;
+  for (let x = 156; x < 312; x += 14) s += `<line class="plate" style="stroke-width:1.5" x1="${x}" x2="${x}" y1="${DIST + 2}" y2="${B1[0] - 1}"/>`;
+  s += `<line class="plate" x1="${X0}" x2="${X1}" y1="${YCOL}" y2="${YCOL}"/><line class="holes" x1="${X0 + 8}" x2="${X1 - 8}" y1="${YCOL}" y2="${YCOL}" stroke-dasharray="14 18"/>`;
+  for (let x = 160; x < 310; x += 50) s += `<rect class="weir" x="${x}" y="${YCOL - 12}" width="4" height="12"/>`;
+  s += `<line class="plate" x1="${X0}" x2="${X1}" y1="${B2[1] + 6}" y2="${B2[1] + 6}"/><line class="holes" x1="${X0 + 6}" x2="${X1 - 6}" y1="${B2[1] + 6}" y2="${B2[1] + 6}" stroke-dasharray="3 6"/>`;
+  s += shellFront();
+  s += `<path class="arrow" d="M150 108 V${DIST - 8}" ${AH}/><path class="arrow" d="M230 14 V2" ${AH}/><path class="arrow" d="M62 ${YCOL} H${X0 - 2}" ${AH}/>`;
+  s += bottomsStub();
+  return s;
+}
+function packLabels() {
+  let s = '';
+  s += leader('R', 300, DIST - 2, ['Liquid', 'distributor'], DIST - 8);
+  s += leader('R', 310, (B1[0] + B1[1]) / 2, ['Packed bed 1', '(random packing)'], (B1[0] + B1[1]) / 2 - 5);
+  s += leader('R', 310, YCOL - 4, ['Redistributor', '(collector)'], YCOL - 18);
+  s += leader('R', 310, (B2[0] + B2[1]) / 2, ['Packed bed 2'], (B2[0] + B2[1]) / 2 - 5);
+  s += leader('R', 310, B2[1] + 6, ['Support grid'], B2[1] + 18);
+  s += `<text class="lbl" x="${X0 - 4}" y="${YCOL - 8}" text-anchor="end" style="font-weight:600">Feed</text><text class="lbl" x="246" y="34">Vapor out</text>`;
+  return s;
+}
+function dims() {
+  return S.mode === 'tray'
+    ? dimZ(YTT, YBT, `Z = ${fx(R.Zcol, 0)} ft`) + dimD(S.tray.D) + `<text class="lbl sm" x="338" y="${ABOT + 42}">6 of ${S.tray.N} trays drawn</text>`
+    : dimZ(B1[0], B2[1], `Z = ${fx(S.pack.Zbed, 0)} ft of packing`) + dimD(S.pack.D);
+}
+function drawSchematic() {
+  const eq = S.mode === 'tray' && S.equip;
+  $('#col').setAttribute('viewBox', `0 0 ${eq ? 680 : 460} 730`);
+  $('#s-static').innerHTML = S.mode === 'tray' ? trayStatic() : packStatic();
+  $('#s-labels').innerHTML = (S.labels ? (S.mode === 'tray' ? trayLabels() : packLabels()) : '') + dims();
+  $('#colcap').textContent = S.mode === 'tray'
+    ? 'Schematic, not to scale. Six of the trays are drawn; the real column has the number set by the slider. Z is measured between the tangent lines of the two heads.'
+    : 'Schematic, not to scale. Two beds are drawn with a redistributor between them. Reflux, disengagement space and sump are as in the tray column.';
+}
+
+/* ---------- particles ---------- */
+const P = {};
+const STREAK = { weep: [11, 'v'], dc: [12, 'v'], film: [8, 'v'], cross: [9, 'h'] };   // liquid drawn as streaks along its motion
+function initParts() {
+  const g = $('#parts'); g.innerHTML = '';
+  const kinds = { vap: [80, 1.7, 'pv'], weep: [40, 3.0, 'pl'], ent: [44, 2.8, 'pl'], dc: [30, 3.0, 'pl'], cross: [12, 2.6, 'pl'], film: [90, 2.7, 'pl'], carry: [30, 2.8, 'pl'] };
+  Object.entries(kinds).forEach(([k, [n, r, cls]]) => {
+    P[k] = [];
+    for (let i = 0; i < n; i++) {
+      const st = STREAK[k]; let el;
+      if (st) { el = document.createElementNS(NS, 'line'); el.setAttribute('class', 'ps'); ['x1', 'x2', 'y1', 'y2'].forEach(a => el.setAttribute(a, -20)); }
+      else { el = document.createElementNS(NS, 'circle'); el.setAttribute('r', r); el.setAttribute('class', cls); el.setAttribute('cx', -20); el.setAttribute('cy', -20); }
+      g.appendChild(el); P[k].push({ el, st, dir: 1, x: rnd(165, 295), y: rnd(50, 520), ph: rnd(0, 6.28), a: Math.random(), i: Math.floor(Math.random() * NT), on: false });
+    }
+  });
+}
+function place(p, x, y) {
+  if (p.st) {
+    const L = p.st[0], e = p.el;
+    if (p.st[1] === 'v') { e.setAttribute('x1', x.toFixed(1)); e.setAttribute('x2', x.toFixed(1)); e.setAttribute('y1', (y - L).toFixed(1)); e.setAttribute('y2', y.toFixed(1)); }
+    else { e.setAttribute('x1', (x - L * p.dir).toFixed(1)); e.setAttribute('x2', x.toFixed(1)); e.setAttribute('y1', y.toFixed(1)); e.setAttribute('y2', y.toFixed(1)); }
+  } else { p.el.setAttribute('cx', x.toFixed(1)); p.el.setAttribute('cy', y.toFixed(1)); }
+}
+function showN(list, n) { list.forEach((p, i) => { const on = i < n; if (on !== p.on) { p.on = on; p.el.style.display = on ? '' : 'none'; } }); }
+function spanOf(i) { return i % 2 === 0 ? [136, 296] : [164, 324]; }
+
+function stepParts(dt, t) {
+  if (!R) return;
+  const f = R.f, Vrel = S.V / K.V0, Lrel = R.Lflow / 2000;
+  const isT = S.mode === 'tray';
+  // vapor
+  const nV = Math.round(80 * clamp(Vrel, 0.05, 1.0));
+  showN(P.vap, nV);
+  const sp = 22 + 40 * clamp(isT ? R.u / 3.63 : R.G / 0.36, 0.1, 2.2);
+  const xa = isT ? 166 : 138, xb = isT ? 294 : 322;
+  P.vap.forEach((p, i) => {
+    if (!p.on) return;
+    p.y -= sp * dt * (0.8 + 0.4 * p.a);
+    p.x += Math.sin(t * (isT ? 3 : 5) + p.ph) * (isT ? 8 : 14) * dt;
+    if (p.y < APEX + 10) { p.y = YP - 4 - Math.random() * 6; p.x = rnd(xa, xb); }
+    const hh = hw(p.y) - 8; p.x = clamp(p.x, Math.max(xa, CX - hh), Math.min(xb, CX + hh));
+    place(p, p.x, p.y);
+  });
+  const none = ['weep', 'ent', 'dc', 'cross', 'film', 'carry'];
+  if (isT) {
+    const hF = frothH(f), w = clamp((0.50 - f) / 0.30, 0, 1), e = ss(0.85, 1.05, f);
+    none.forEach(k => { if (k !== 'weep' && k !== 'ent' && k !== 'dc' && k !== 'cross') showN(P[k], 0); });
+    showN(P.weep, Math.round(40 * w));
+    P.weep.forEach(p => {
+      if (!p.on) return;
+      p.y += 110 * dt;
+      const end = p.i < NT - 1 ? yT(p.i + 1) - hF : YP;
+      if (p.y > end) { p.i = Math.floor(rnd(0, NT)); const s = spanOf(p.i); p.x = rnd(s[0] + 10, s[1] - 10); p.y = yT(p.i) + 2; }
+      place(p, p.x, p.y);
+    });
+    showN(P.ent, Math.round(44 * e));
+    P.ent.forEach(p => {
+      if (!p.on) return;
+      p.y -= (50 + 40 * e) * dt;
+      const end = p.i > 0 ? yT(p.i - 1) + 4 : APEX + 24;
+      if (p.y < end) { p.i = Math.floor(rnd(0, NT)); const s = spanOf(p.i); p.x = rnd(s[0] + 6, s[1] - 6); p.y = yT(p.i) - hF; }
+      p.x += Math.sin(t * 4 + p.ph) * 5 * dt;
+      place(p, p.x, p.y);
+    });
+    const dcH = 14 + 38 * ss(0.85, 1.05, f);
+    showN(P.dc, Math.round(30 * clamp(Lrel / 0.8, 0.15, 1)));
+    P.dc.forEach(p => {
+      if (!p.on) return;
+      p.y += 75 * dt;
+      const surf = dcBottom(p.i) - dcH;
+      if (p.y > surf) { p.i = Math.floor(rnd(0, NT)); p.y = yT(p.i) - 14; p.x = (p.i % 2 === 0 ? 305 : 134) + rnd(2, 22); }
+      place(p, p.x, p.y);
+    });
+    showN(P.cross, 12);
+    P.cross.forEach((p, k) => {
+      const i = k % NT, Rt = i % 2 === 0, sp2 = 10 + 22 * clamp(Lrel, 0.2, 1.3);
+      p.u = ((p.u === undefined ? Math.random() : p.u) + sp2 * dt / 160) % 1;
+      const x = Rt ? 136 + 160 * p.u : 324 - 160 * p.u; p.dir = Rt ? 1 : -1;
+      place(p, x, yT(i) - hF * (0.25 + 0.5 * p.a) + Math.sin(t * 5 + p.ph) * 1.2);
+    });
+  } else {
+    showN(P.weep, 0); showN(P.dc, 0); showN(P.cross, 0);
+    const riv = 1 - ss(0.2, 0.5, f);   // rivulets at low load
+    const nF = Math.round(90 * clamp(Lrel, 0.12, 1.05));
+    showN(P.film, nF);
+    const slow = 1 - 0.55 * ss(0.8, 1.0, f);
+    P.film.forEach(p => {
+      if (!p.on) return;
+      p.y += (36 + 26 * Lrel) * slow * dt;
+      if (p.y > YP - 4 || p.y < DIST) {
+        p.y = DIST + 4 + Math.random() * 8;
+        p.hx = p.a < riv ? [168, 232, 296][Math.floor(Math.random() * 3)] + rnd(-4, 4) : rnd(140, 320);
+      }
+      if (p.hx === undefined) p.hx = rnd(140, 320);
+      place(p, p.hx + Math.sin(t * 2.2 + p.ph) * 3, p.y);
+    });
+    const c = ss(0.95, 1.2, f);
+    showN(P.carry, Math.round(30 * c));
+    P.carry.forEach(p => {
+      if (!p.on) return;
+      p.y -= 70 * dt; p.x += Math.sin(t * 3 + p.ph) * 6 * dt;
+      if (p.y < APEX + 14) { p.y = rnd(DIST - 60, DIST - 20); p.x = rnd(170, 290); }
+      p.x = clamp(p.x, CX - hw(p.y) + 8, CX + hw(p.y) - 8);
+      place(p, p.x, p.y);
+    });
+    showN(P.ent, 0);
+  }
+}
+
+/* ---------- charts ---------- */
+const svgEl = id => $('#' + id);
+function ticksNice(max, n) { const raw = max / n, m = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / m; const s = r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10; return s * m; }
+
+function windowChart() {
+  const W = 660, Hh = 380, ml = 58, mr = 16, x0 = ml, x1 = W - mr;
+  const t1 = [18, 158], t2 = [200, 316];
+  const isT = S.mode === 'tray';
+  const Vf = S.V / R.f, Vmax = 1.35 * Vf;
+  const fOf = V => V / Vf;
+  const model = V => { const ff = fOf(V); return isT ? { dp: dpTray(ff), y2: effTray(ff) } : (() => { const p = pack(V, S.LV, S.pack.D, S.pack.Kfl, S.pack.H0); return { dp: p.dp, y2: S.pack.H0 * hetpShape(ff) }; })(); };
+  const samples = []; for (let i = 1; i <= 140; i++) samples.push(Vmax * i / 140);
+  const vals = samples.map(model);
+  const dpMax = isT ? 3.4 : Math.max(1, Math.ceil(vals[vals.length - 1].dp * 2) / 2 + 0.5);
+  const y2Max = isT ? 0.8 : S.pack.H0 * 4.2;
+  const X = V => x0 + (x1 - x0) * V / Vmax;
+  const Y1 = v => t1[1] - (t1[1] - t1[0]) * clamp(v / dpMax, 0, 1.02);
+  const Y2 = v => t2[1] - (t2[1] - t2[0]) * clamp(v / y2Max, 0, 1.02);
+  let s = '';
+  const b = [0, ...TB[S.mode], 1.35];
+  [t1, t2].forEach(t => { for (let i = 0; i < 4; i++) s += `<rect x="${X(b[i] * Vf)}" y="${t[0]}" width="${X(b[i + 1] * Vf) - X(b[i] * Vf)}" height="${t[1] - t[0]}" fill="var(--${RCLS[i]}-bg)"/>`; });
+  RNAME[S.mode].forEach((nm, i) => { const cx = (X(b[i] * Vf) + X(b[i + 1] * Vf)) / 2; s += `<text class="ct b" x="${cx}" y="${t1[0] + 12}" text-anchor="middle">${nm}</text>`; });
+  // grids + axes
+  const dstep = ticksNice(dpMax, 4);
+  for (let v = 0; v <= dpMax + 1e-9; v += dstep) s += `<line class="gridl" x1="${x0}" x2="${x1}" y1="${Y1(v)}" y2="${Y1(v)}"/><text class="ct" x="${x0 - 6}" y="${Y1(v) + 3}" text-anchor="end">${fx(v, dstep < 1 ? 1 : 0)}</text>`;
+  const e2 = ticksNice(y2Max, 4);
+  for (let v = 0; v <= y2Max + 1e-9; v += e2) s += `<line class="gridl" x1="${x0}" x2="${x1}" y1="${Y2(v)}" y2="${Y2(v)}"/><text class="ct" x="${x0 - 6}" y="${Y2(v) + 3}" text-anchor="end">${fx(v, e2 < 1 ? (e2 < 0.1 ? 2 : 1) : 0)}</text>`;
+  s += `<rect x="${x0}" y="${t1[0]}" width="${x1 - x0}" height="${t1[1] - t1[0]}" class="axis"/><rect x="${x0}" y="${t2[0]}" width="${x1 - x0}" height="${t2[1] - t2[0]}" class="axis"/>`;
+  s += `<text class="cl" transform="translate(13 ${(t1[0] + t1[1]) / 2}) rotate(-90)" text-anchor="middle">${isT ? 'ΔP per tray, relative' : 'Δp, in. water/ft'}</text>`;
+  s += `<text class="cl" transform="translate(13 ${(t2[0] + t2[1]) / 2}) rotate(-90)" text-anchor="middle">${isT ? 'Efficiency E_O' : 'HETP, ft'}</text>`.replace('E_O', 'E<tspan dy="3" font-size="8">O</tspan>');
+  // x ticks: % of flooding with V below
+  for (let p = 0; p <= 1.25 + 1e-9; p += 0.25) { const xx = X(p * Vf); s += `<line class="gridl" x1="${xx}" x2="${xx}" y1="${t1[0]}" y2="${t2[1]}"/><text class="ct" x="${xx}" y="${t2[1] + 13}" text-anchor="middle">${Math.round(p * 100)}%</text><text class="ct" x="${xx}" y="${t2[1] + 25}" text-anchor="middle">${fx(p * Vf, 0)}</text>`; }
+  s += `<text class="cl" x="${(x0 + x1) / 2}" y="${Hh - 18}" text-anchor="middle">Vapor rate V, lbmol/h (top row: percent of flooding at this D<tspan dy="3" font-size="8">T</tspan><tspan dy="-3"> and L/V)</tspan></text>`;
+  // reference: packed 0.5 in/ft
+  if (!isT) s += `<line class="ref" x1="${x0}" x2="${x1}" y1="${Y1(0.5)}" y2="${Y1(0.5)}"/><text class="ct" x="${x0 + 6}" y="${Y1(0.5) - 4}">0.5 in./ft allowable (Example 6-2)</text>`;
+  // curves (clipped)
+  const path = (fn, Yf) => samples.map((V, i) => `${i ? 'L' : 'M'}${X(V).toFixed(1)} ${Yf(fn(vals[i])).toFixed(1)}`).join('');
+  s += `<clipPath id="cw1"><rect x="${x0}" y="${t1[0]}" width="${x1 - x0}" height="${t1[1] - t1[0]}"/></clipPath><clipPath id="cw2"><rect x="${x0}" y="${t2[0]}" width="${x1 - x0}" height="${t2[1] - t2[0]}"/></clipPath>`;
+  s += `<path class="curve1" clip-path="url(#cw1)" d="${path(v => v.dp, Y1)}"/><path class="curve2" clip-path="url(#cw2)" d="${path(v => v.y2, Y2)}"/>`;
+  // flooding line + operating point
+  s += `<line class="flline" x1="${X(Vf)}" x2="${X(Vf)}" y1="${t1[0]}" y2="${t2[1]}"/>`;
+  const cur = model(S.V), xc = X(S.V);
+  s += `<line class="mk" x1="${xc}" x2="${xc}" y1="${t1[0]}" y2="${t2[1]}"/><circle class="mkdot" cx="${xc}" cy="${Y1(cur.dp)}" r="4.2"/><circle class="mkdot" cx="${xc}" cy="${Y2(cur.y2)}" r="4.2"/>`;
+  const anchor = xc > x1 - 120 ? 'end' : 'start', dx = anchor === 'end' ? -8 : 8;
+  s += `<text class="ct b" x="${xc + dx}" y="${Y1(cur.dp) - 7}" text-anchor="${anchor}">${isT ? fx(cur.dp, 2) : fx(cur.dp, 2) + ' in./ft'}</text>`;
+  s += `<text class="ct b" x="${xc + dx}" y="${Y2(cur.y2) - 7}" text-anchor="${anchor}">${isT ? 'E = ' + fx(cur.y2, 2) : 'HETP ' + fx(cur.y2, 2) + ' ft'}</text>`;
+  s += `<text class="ct" x="${X(Vf) - 4}" y="${t2[0] + 14}" text-anchor="end" style="fill:var(--flood)">flooding</text>`;
+  svgEl('ch-win').innerHTML = s;
+}
+
+function mtChart() {
+  const lad = R.lad, m = 40, w = 304, X = x => m + w * x, Y = y => 14 + w * (1 - y);
+  let s = '';
+  for (let v = 0; v <= 1.0001; v += 0.2) s += `<line class="gridl" x1="${X(v)}" x2="${X(v)}" y1="${Y(0)}" y2="${Y(1)}"/><line class="gridl" x1="${X(0)}" x2="${X(1)}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ct" x="${X(v)}" y="${Y(0) + 13}" text-anchor="middle">${fx(v, 1)}</text><text class="ct" x="${X(0) - 6}" y="${Y(v) + 3}" text-anchor="end">${fx(v, 1)}</text>`;
+  s += `<rect x="${X(0)}" y="${Y(1)}" width="${w}" height="${w}" class="axis"/>`;
+  s += `<line class="diag" x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}"/>`;
+  let d = ''; for (let i = 0; i <= 100; i++) { const x = i / 100; d += `${i ? 'L' : 'M'}${X(x).toFixed(1)} ${Y(eqY(x)).toFixed(1)}`; }
+  s += `<path class="eqc" d="${d}"/>`;
+  const { xD, xB, z } = K, yf = lad.yf;
+  s += `<line class="opl" x1="${X(xD)}" y1="${Y(xD)}" x2="${X(z)}" y2="${Y(yf)}"/><line class="opl" x1="${X(xB)}" y1="${Y(xB)}" x2="${X(z)}" y2="${Y(yf)}"/><line class="ref" x1="${X(z)}" x2="${X(z)}" y1="${Y(0)}" y2="${Y(yf)}"/>`;
+  const nShow = Math.min(Math.ceil(isFinite(R.Navail) ? Math.min(R.Navail, isFinite(lad.Nreq) ? lad.Nreq : 99) : 0), lad.xs.length - 1);
+  const stairs = (a, b) => { let p = `M${X(lad.xs[a]).toFixed(1)} ${Y(a === 0 ? lad.xs[0] : lad.ys[a - 1]).toFixed(1)}`; for (let k = a; k < b; k++) { p += `V${Y(lad.ys[k]).toFixed(1)}H${X(lad.xs[k + 1]).toFixed(1)}`; } return p; };
+  if (nShow >= 1) s += `<path class="stair" d="${stairs(0, Math.min(nShow, lad.xs.length - 1))}"/>`;
+  const nReq = isFinite(lad.Nreq) ? Math.ceil(lad.Nreq) : lad.xs.length - 1;
+  if (R.Navail < lad.Nreq || lad.pinch) { const a = Math.min(nShow, lad.xs.length - 1), bb = Math.min(nReq, lad.xs.length - 1); if (bb > a) s += `<path class="stair dash" d="${stairs(a, bb)}"/>`; }
+  s += `<text class="ct b" x="${X(0.04)}" y="${Y(0.97)}">${isFinite(lad.Nreq) ? `needs ${fx(lad.Nreq, 1)} stages` : 'pinched: infinite stages'}</text>`;
+  s += `<text class="ct" x="${X(0.04)}" y="${Y(0.91)}">${R.meets ? 'column supplies ' + fx(R.Navail, 1) : 'column supplies only ' + fx(R.Navail, 1)}</text>`;
+  s += `<text class="ct" x="${X(0.55)}" y="${Y(0.12)}" text-anchor="start" style="fill:var(--op)">operating lines</text>`;
+  s += `<text class="cl" x="${X(0.5)}" y="372" text-anchor="middle">x, hexane in liquid</text><text class="cl" transform="translate(11 ${Y(0.5)}) rotate(-90)" text-anchor="middle">y, hexane in vapor</text>`;
+  s += `<text class="ct" x="${X(0.97)}" y="${Y(0.52)}" text-anchor="end">α = 2.35</text>`;
+  svgEl('ch-mt').innerHTML = s;
+}
+
+function profChart() {
+  const lad = R.lad, ml = 46, w = 296, top = 14, hgt = 304, isT = S.mode === 'tray';
+  const Zmax = R.Zcol;
+  const X = x => ml + w * x, Yz = z => top + hgt * (1 - clamp(z / Zmax, 0, 1));
+  let s = '';
+  for (let v = 0; v <= 1.0001; v += 0.2) s += `<line class="gridl" x1="${X(v)}" x2="${X(v)}" y1="${Yz(0)}" y2="${Yz(Zmax)}"/><text class="ct" x="${X(v)}" y="${Yz(0) + 13}" text-anchor="middle">${fx(v, 1)}</text>`;
+  const zs = ticksNice(Zmax, 5); for (let v = 0; v <= Zmax + 1e-9; v += zs) s += `<line class="gridl" x1="${X(0)}" x2="${X(1)}" y1="${Yz(v)}" y2="${Yz(v)}"/><text class="ct" x="${X(0) - 6}" y="${Yz(v) + 3}" text-anchor="end">${fx(v, 0)}</text>`;
+  s += `<rect x="${X(0)}" y="${Yz(Zmax)}" width="${w}" height="${hgt}" class="axis"/>`;
+  const zk = k => isT ? K.Zpool + (k - 1) * K.H / Math.max(R.E, 0.02) : (k - 1) * R.hetp;
+  const nMax = Math.min(Math.floor(R.Navail), lad.xs.length);
+  // stages beyond the top of the column are not drawn
+  let dx = '', dy = '';
+  for (let k = 1; k <= nMax; k++) { const zz = zk(k); if (zz > Zmax + 1e-6) break; dx += `${k > 1 ? 'L' : 'M'}${X(lad.xs[k - 1]).toFixed(1)} ${Yz(zz).toFixed(1)}`; dy += `${k > 1 ? 'L' : 'M'}${X(lad.ys[k - 1]).toFixed(1)} ${Yz(zz).toFixed(1)}`; }
+  s += `<line class="ref" x1="${X(K.xD)}" x2="${X(K.xD)}" y1="${Yz(0)}" y2="${Yz(Zmax)}"/><line class="ref" x1="${X(K.xB)}" x2="${X(K.xB)}" y1="${Yz(0)}" y2="${Yz(Zmax)}"/>`;
+  if (dx) s += `<path class="curve2" d="${dy}"/><path class="curve1" d="${dx}"/>`;
+  if (lad.kf && lad.kf <= nMax) { const zf = zk(lad.kf); s += `<line class="ref" x1="${X(0)}" x2="${X(1)}" y1="${Yz(zf)}" y2="${Yz(zf)}"/><text class="ct b" x="${X(0.02)}" y="${Yz(zf) - 4}">feed stage ${lad.kf}</text>`; }
+  s += `<text class="ct" x="${X(K.xD) - 3}" y="${Yz(Zmax) + 12}" text-anchor="end">x<tspan dy="3" font-size="8">D</tspan><tspan dy="-3"> = 0.999</tspan></text>`;
+  s += `<text class="ct" x="${X(0.43)}" y="${Yz(Zmax) + 26}" style="fill:var(--navy)">liquid x</text><text class="ct" x="${X(0.43)}" y="${Yz(Zmax) + 38}" style="fill:var(--gold)">vapor y</text>`;
+  s += `<text class="cl" x="${X(0.5)}" y="372" text-anchor="middle">mole fraction hexane</text><text class="cl" transform="translate(11 ${top + hgt / 2}) rotate(-90)" text-anchor="middle">height above column bottom, ft</text>`;
+  svgEl('ch-prof').innerHTML = s;
+}
+
+/* ---------- render ---------- */
+function render() {
+  R = compute();
+  $('#lbl-eq').hidden = S.mode !== 'tray';
+  updateSliderText();
+  regimeUI(); numbers(); drawSchematic(); windowChart(); mtChart(); profChart();
+  $('#b-play').textContent = S.play ? 'Pause animation' : 'Play animation';
+  $('#b-play').setAttribute('aria-pressed', String(S.play));
+  if (!S.play) stepParts(0, performance.now() / 1000);
+}
+function setMode(m, fromHash) {
+  S.mode = m; lastMode = '';
+  $('#m-tray').setAttribute('aria-pressed', String(m === 'tray')); $('#m-pack').setAttribute('aria-pressed', String(m === 'pack'));
+  buildControls(); R = compute(); render();
+  if (!fromHash) { try { history.replaceState(null, '', m === 'pack' ? '#packed' : '#tray'); } catch (e) { } }
+}
+function reset() { S.V = DEF.V; S.LV = DEF.LV; S.tray = { ...DEF.tray }; S.pack = { ...DEF.pack }; syncSliders(); render(); }
+
+$('#m-tray').addEventListener('click', () => setMode('tray'));
+$('#m-pack').addEventListener('click', () => setMode('pack'));
+$('#b-play').addEventListener('click', () => { S.play = !S.play; render(); });
+$('#b-reset').addEventListener('click', reset);
+$('#c-eq').addEventListener('change', e => { S.equip = e.target.checked; drawSchematic(); });
+$('#c-lbl').addEventListener('change', e => { S.labels = e.target.checked; drawSchematic(); });
+window.addEventListener('hashchange', () => { const m = location.hash === '#packed' ? 'pack' : 'tray'; if (m !== S.mode) setMode(m, true); });
+
+initParts();
+S.mode = location.hash === '#packed' ? 'pack' : 'tray';
+setMode(S.mode, true);
+let last = 0;
+function loop(ts) { const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts; if (S.play && R) stepParts(dt, ts / 1000); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+window.__col = { K, S, tray, pack, ladder, ytop, effTray, dpTray, hetpShape, sizeDpack, LVmin, get R() { return R; }, render, setMode };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two flash drums in series</title>
+<style>
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --navy:#1c3f6e; --chip:#e8edf3;
+  --ok:#18803a; --bad:#c4302b; --gold:#a87c00;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --navy:#9cc2f3; --chip:#202b38; --ok:#5ccf80; --bad:#ff8176; --gold:#e6b93e; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;padding:18px 16px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:2px 0 4px;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:95ch}
+.app{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,0.8fr);gap:16px;align-items:start}
+@media (max-width:950px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.seg{display:flex;border:1px solid var(--navy);border-radius:5px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1;font:inherit;font-size:13.5px;font-weight:500;border:0;background:transparent;color:var(--navy);padding:6px 8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel)}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:8px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+dl.nums dd.good{color:var(--ok);font-weight:600}dl.nums dd.big{font-size:16px;font-weight:600;color:var(--navy)}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-family:var(--mono)}
+th,td{padding:3px 6px;text-align:right;border-bottom:1px solid var(--rule)}
+th{color:var(--muted);font-family:var(--sans);font-weight:600;font-size:12px}
+td:first-child,th:first-child{text-align:left}
+.note{font-size:13.5px}.note p{margin:0 0 6px}.note b{color:var(--navy)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow">CHE 316 · Module 1 · Flash distillation</div>
+    <h1>Two flash drums in series: stepping on the x–y diagram</h1>
+    <p>Send the vapour of drum 1 to drum 2 (a richer vapour product), or send the liquid of drum 1 to drum 2 (a cleaner liquid product). Each drum is one equilibrium stage, and the two operating lines step along the equilibrium curve. The comparison shows what the second drum buys against a single drum with the same overall split.</p>
+  </div>
+
+  <div class="app">
+    <div class="panel">
+      <div class="card"><canvas id="cv" width="800" height="400"></canvas></div>
+      <div class="two">
+        <div class="card"><h2>x–y diagram: two operating lines</h2><canvas id="c2" width="480" height="380"></canvas></div>
+        <div class="card"><h2>T–x–y diagram: two tie lines</h2><canvas id="c1" width="480" height="380"></canvas></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <div class="seg" id="modeseg">
+          <button data-m="vap" aria-pressed="true">Vapour to drum 2</button>
+          <button data-m="liq" aria-pressed="false">Liquid to drum 2</button>
+        </div>
+        <div class="seg" id="sysseg">
+          <button data-s="BT" aria-pressed="true">Benzene / toluene</button>
+          <button data-s="EW" aria-pressed="false">Ethanol / water</button>
+        </div>
+        <div class="sl"><label for="v1">Drum 1 vapour fraction, V₁/F</label><output id="ov1"></output>
+          <input id="v1" type="range" min="0.05" max="0.95" step="0.01" value="0.5"></div>
+        <div class="sl"><label for="v2">Drum 2 vapour fraction (of its feed)</label><output id="ov2"></output>
+          <input id="v2" type="range" min="0.05" max="0.95" step="0.01" value="0.5"></div>
+        <div class="sl"><label for="P1">Drum 1 pressure (kPa)</label><output id="oP1"></output>
+          <input id="P1" type="range" min="20" max="300" step="1" value="101.3"></div>
+        <div class="sl"><label for="P2">Drum 2 pressure (kPa)</label><output id="oP2"></output>
+          <input id="P2" type="range" min="20" max="300" step="1" value="101.3"></div>
+        <div class="sl"><label for="z" id="zl">Feed mole fraction, z</label><output id="oz"></output>
+          <input id="z" type="range" min="0.02" max="0.98" step="0.01" value="0.5"></div>
+        <div class="sl"><label for="F">Feed rate F (kmol/h)</label><output id="oF"></output>
+          <input id="F" type="range" min="10" max="200" step="5" value="100"></div>
+        <div class="sl"><label for="ni">Non-ideality (0 = ideal, 1 = literature)</label><output id="oni"></output>
+          <input id="ni" type="range" min="0" max="1.5" step="0.05" value="0"></div>
+      </div>
+
+      <div class="card">
+        <h2>Streams</h2>
+        <table id="tab"></table>
+        <dl class="nums" id="nums" style="margin-top:10px"></dl>
+      </div>
+
+      <div class="card note">
+        <h2>What you are seeing</h2>
+        <p><b>Vapour to drum 2:</b> drum 2 is fed with y₁, so its operating line goes through (y₁, y₁). On the x–y diagram you step right-and-up along the diagonal: each drum enriches the vapour. The final vapour y₂ is richer than a single drum's y for the same total vapour.</p>
+        <p><b>Liquid to drum 2:</b> drum 2 is fed with x₁, and the line goes through (x₁, x₁). You step left-and-down, and the final liquid x₂ is cleaner in the light component.</p>
+        <p><b>The price:</b> each stage splits the stream again, so the product flow falls. Two drums cannot beat the total reflux limit of a column, which is why distillation uses a reflux stream to reuse the product several times.</p>
+        <p>Compositions use the same equilibrium engine as the earlier VLE apps. Heating and cooling duties between drums are not computed.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var cv=$("cv"),ctx=cv.getContext("2d"),c1=$("c1"),g1=c1.getContext("2d"),c2=$("c2"),g2=c2.getContext("2d");
+var SYS={
+  EW:{n1:"ethanol",n2:"water",A1:[8.20417,1642.89,230.300],A2:[8.07131,1730.63,233.426],model:"vanlaar",par:[1.6798,0.9227]},
+  BT:{n1:"benzene",n2:"toluene",A1:[6.90565,1211.033,220.790],A2:[6.95464,1344.8,219.482],model:"margules",par:1.2}
+};
+function ps(A,T){ return Math.pow(10,A[0]-A[1]/(T+A[2]))*0.133322; }
+function gamK(x,key,s){ var d=SYS[key], x1=x, x2=1-x; if(s<=0) return [1,1];
+  if(d.model==="margules"){ var A=d.par*s; return [Math.exp(A*x2*x2),Math.exp(A*x1*x1)]; }
+  var a=d.par[0]*s, b=d.par[1]*s, den=a*x1+b*x2; if(den<=0) return [1,1];
+  return [Math.exp(a*Math.pow(b*x2/den,2)),Math.exp(b*Math.pow(a*x1/den,2))]; }
+function Pbub(x,T,key,s){ var d=SYS[key], g=gamK(x,key,s); return x*g[0]*ps(d.A1,T)+(1-x)*g[1]*ps(d.A2,T); }
+function yAt(x,T,key,s){ var d=SYS[key], g=gamK(x,key,s), p=Pbub(x,T,key,s); return p>0?x*g[0]*ps(d.A1,T)/p:x; }
+function bubT(x,P,key,s){ var lo=-20,hi=250,k,T; for(k=0;k<50;k++){ T=(lo+hi)/2; if(Pbub(x,T,key,s)>P) hi=T; else lo=T; } return (lo+hi)/2; }
+function curve(P,key,s){ var N=60,xs=[],T=[],y=[],i,x,t; for(i=0;i<=N;i++){ x=i/N; t=bubT(x,P,key,s); xs.push(x); T.push(t); y.push(yAt(x,t,key,s)); } return {x:xs,T:T,y:y}; }
+function xOfY(yv,P,key,s){ var lo=0,hi=1,k,x; for(k=0;k<40;k++){ x=(lo+hi)/2; var t=bubT(x,P,key,s); if(yAt(x,t,key,s)<yv) lo=x; else hi=x; } return (lo+hi)/2; }
+function flash(T,P,z,key,s){
+  var N=160,i,x0,x1,g0,g1_,roots=[],k, f=function(x){return Pbub(x,T,key,s)-P;};
+  g0=f(0.0005);
+  for(i=1;i<=N;i++){ x1=0.0005+0.999*i/N; x0=0.0005+0.999*(i-1)/N; g1_=f(x1);
+    if(g0*g1_<0){ var lo=x0,hi=x1,m; for(k=0;k<40;k++){ m=(lo+hi)/2; if(f(m)*g0>0) lo=m; else hi=m; } roots.push((lo+hi)/2); } g0=g1_; }
+  for(i=0;i<roots.length;i++){ var xr=roots[i], yr=yAt(xr,T,key,s), l2=Math.min(xr,yr), h2=Math.max(xr,yr);
+    if(Math.abs(yr-xr)>1e-6&&z>l2&&z<h2) return {state:"two",V:(z-xr)/(yr-xr),x:xr,y:yr}; }
+  if(Pbub(z,T,key,s)<=P) return {state:"liquid",V:0,x:z,y:yAt(z,T,key,s)};
+  return {state:"vapour",V:1,x:xOfY(z,P,key,s),y:z};
+}
+/* drum with specified V/F: returns T, x, y */
+function drumV(z,Vt,P,key,s){
+  var tb=bubT(z,P,key,s), td=bubT(xOfY(z,P,key,s),P,key,s), lo=Math.min(tb,td)-0.001, hi=Math.max(tb,td)+0.001, T,k,e;
+  for(k=0;k<40;k++){ T=(lo+hi)/2; if(flash(T,P,z,key,s).V<Vt) lo=T; else hi=T; }
+  T=(lo+hi)/2; e=flash(T,P,z,key,s);
+  if(e.state!=="two"){ // numerical edge: fall back to the nearest equilibrium pair
+    e={state:"two",V:Vt,x:e.x,y:e.y}; }
+  return {T:T,x:e.x,y:e.y,V:Vt,z:z,P:P};
+}
+
+var S={key:"BT",s:0,mode:"vap",v1:0.5,v2:0.5,P1:101.3,P2:101.3,z:0.5,F:100};
+var R={}, cache={};
+function cur(P,s0){ var key=S.key+"|"+P+"|"+s0; if(!cache[key]){ if(Object.keys(cache).length>12) cache={}; cache[key]=curve(P,S.key,s0); } return cache[key]; }
+
+function solve(){
+  var d1=drumV(S.z,S.v1,S.P1,S.key,S.s), z2, F2, d2;
+  if(S.mode==="vap"){ z2=d1.y; F2=S.F*S.v1; } else { z2=d1.x; F2=S.F*(1-S.v1); }
+  d2=drumV(z2,S.v2,S.P2,S.key,S.s);
+  R.d1=d1; R.d2=d2; R.F2=F2; R.z2=z2;
+  if(S.mode==="vap"){ R.prodName="final vapour V₂"; R.prodF=F2*S.v2; R.prodX=d2.y; R.vTot=S.v1*S.v2;
+    R.single=drumV(S.z,Math.min(0.995,Math.max(0.005,R.vTot)),S.P1,S.key,S.s); R.singleX=R.single.y; }
+  else { R.prodName="final liquid L₂"; R.prodF=F2*(1-S.v2); R.prodX=d2.x; var lt=(1-S.v1)*(1-S.v2);
+    R.single=drumV(S.z,Math.min(0.995,Math.max(0.005,1-lt)),S.P1,S.key,S.s); R.singleX=R.single.x; }
+}
+
+function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+var COL1="#2a9d4a", COL2="#7b3fb8", VAP="#c62828", LIQ="#1f5fbf";
+function drum(x,y,w,h,lev,title,T){
+  var ink=css("--ink"); ctx.fillStyle="rgba(61,139,255,0.20)"; ctx.fillRect(x+2,y+h-lev,w-4,lev-2);
+  ctx.strokeStyle=ink; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x,y+16); ctx.quadraticCurveTo(x,y,x+w/2,y); ctx.quadraticCurveTo(x+w,y,x+w,y+16);
+  ctx.lineTo(x+w,y+h-16); ctx.quadraticCurveTo(x+w,y+h,x+w/2,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-16); ctx.closePath(); ctx.stroke();
+  ctx.fillStyle=ink; ctx.font="600 13px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText(title,x+w/2,y+h/2-4);
+  ctx.font="12px system-ui,sans-serif"; ctx.fillStyle=css("--muted"); ctx.fillText(T.toFixed(1)+" °C",x+w/2,y+h/2+12);
+}
+function pipe(x1,y1,x2,y2,w,col,off){
+  ctx.strokeStyle=col; ctx.lineWidth=w; ctx.globalAlpha=0.35; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.globalAlpha=1;
+  ctx.setLineDash([10,10]); ctx.lineDashOffset=-off; ctx.lineWidth=Math.max(2,w*0.5); ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.setLineDash([]);
+}
+function head(x,y,dx,dy,col){ ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-dx*12-dy*6,y-dy*12+dx*6); ctx.lineTo(x-dx*12+dy*6,y-dy*12-dx*6); ctx.fill(); }
+function wd(v){ return 2+10*v/S.F; }
+function txt(t,x,y,col,al,bold){ ctx.fillStyle=col; ctx.font=(bold?"600 ":"")+"12px system-ui,sans-serif"; ctx.textAlign=al||"left"; ctx.fillText(t,x,y); }
+function drawSchem(tm){
+  var ink=css("--ink"), muted=css("--muted"), n1=SYS[S.key].n1, off=tm*60;
+  var d1=R.d1,d2=R.d2,F=S.F, V1=F*S.v1, L1=F-V1;
+  ctx.clearRect(0,0,800,400);
+  var h=230,w=120,y0=90, x1=190, x2=520;
+  drum(x1,y0,w,h,h*(0.1+0.6*(1-S.v1)),"Drum 1",d1.T);
+  pipe(30,y0+110,x1,y0+110,wd(F),LIQ,off); head(x1,y0+110,1,0,LIQ);
+  txt("Feed "+F.toFixed(0)+" kmol/h",20,y0+90,ink,"left",true); txt("z = "+S.z.toFixed(3),20,y0+104,muted);
+  var f2=R.F2;
+  if(S.mode==="vap"){
+    var V2=f2*S.v2, L2=f2-V2;
+    drum(x2,y0,w,h,h*(0.1+0.6*(1-S.v2)),"Drum 2",d2.T);
+    // V1 leaves top of drum 1, travels to drum 2 feed
+    pipe(x1+w/2,y0,x1+w/2,40,wd(V1),VAP,-off); pipe(x1+w/2,40,x2-60,40,wd(V1),VAP,off); pipe(x2-60,40,x2-60,y0+110,wd(V1),VAP,off); pipe(x2-60,y0+110,x2,y0+110,wd(V1),VAP,off); head(x2,y0+110,1,0,VAP);
+    txt("V₁ = "+V1.toFixed(1)+", y₁ = "+d1.y.toFixed(3),x1+w/2+10,32,VAP,"left",true); txt("cooler",x2-100,y0+60,muted,"center");
+    pipe(x1+w/2,y0+h,x1+w/2,y0+h+40,wd(L1),LIQ,off); head(x1+w/2,y0+h+40,0,1,LIQ);
+    txt("L₁ = "+L1.toFixed(1),x1+w/2+10,y0+h+34,LIQ,"left",true); txt("x₁ = "+d1.x.toFixed(3),x1+w/2+10,y0+h+50,LIQ);
+    pipe(x2+w/2,y0,x2+w/2,50,wd(V2),VAP,-off); pipe(x2+w/2,50,740,50,wd(V2),VAP,off); head(740,50,1,0,VAP);
+    txt("PRODUCT  V₂ = "+V2.toFixed(1)+" kmol/h",x2+w/2+10,40,VAP,"left",true); txt("y₂ = "+d2.y.toFixed(3),x2+w/2+10,72,VAP,"left",true);
+    pipe(x2+w/2,y0+h,x2+w/2,y0+h+40,wd(L2),LIQ,off); head(x2+w/2,y0+h+40,0,1,LIQ);
+    txt("L₂ = "+L2.toFixed(1),x2+w/2+10,y0+h+34,LIQ,"left",true); txt("x₂ = "+d2.x.toFixed(3),x2+w/2+10,y0+h+50,LIQ);
+  } else {
+    var V2b=f2*S.v2, L2b=f2-V2b;
+    drum(x2,y0,w,h,h*(0.1+0.6*(1-S.v2)),"Drum 2",d2.T);
+    pipe(x1+w/2,y0,x1+w/2,50,wd(V1),VAP,-off); pipe(x1+w/2,50,260,50,wd(V1),VAP,off); head(260,50,1,0,VAP);
+    txt("V₁ = "+V1.toFixed(1)+", y₁ = "+d1.y.toFixed(3),x1+w/2+10,40,VAP,"left",true);
+    // L1 from bottom to drum 2 feed via heater
+    pipe(x1+w/2,y0+h,x1+w/2,y0+h+40,wd(L1),LIQ,off); pipe(x1+w/2,y0+h+40,x2-60,y0+h+40,wd(L1),LIQ,off); pipe(x2-60,y0+h+40,x2-60,y0+110,wd(L1),LIQ,-off); pipe(x2-60,y0+110,x2,y0+110,wd(L1),LIQ,off); head(x2,y0+110,1,0,LIQ);
+    txt("L₁ = "+L1.toFixed(1)+", x₁ = "+d1.x.toFixed(3),x1+w/2+10,y0+h+34,LIQ,"left",true); txt("heater",x2-100,y0+200,muted,"center");
+    pipe(x2+w/2,y0,x2+w/2,50,wd(V2b),VAP,-off); pipe(x2+w/2,50,740,50,wd(V2b),VAP,off); head(740,50,1,0,VAP);
+    txt("V₂ = "+V2b.toFixed(1)+", y₂ = "+d2.y.toFixed(3),x2+w/2+10,40,VAP,"left",true);
+    pipe(x2+w/2,y0+h,x2+w/2,y0+h+40,wd(L2b),LIQ,off); pipe(x2+w/2,y0+h+40,740,y0+h+40,wd(L2b),LIQ,off); head(740,y0+h+40,1,0,LIQ);
+    txt("PRODUCT  L₂ = "+L2b.toFixed(1)+" kmol/h",x2+w/2+10,y0+h+34,LIQ,"left",true); txt("x₂ = "+d2.x.toFixed(3),x2+w/2+10,y0+h+54,LIQ,"left",true);
+  }
+  txt(n1+" mole fractions shown. Blue = liquid, red = vapour.",20,392,muted);
+}
+function frame(g,W,Hh,xmin,xmax,ymin,ymax,xl,yl,tx,ty,fx,fy){
+  var ml=52,mr=12,mt=10,mb=38,pw=W-ml-mr,ph=Hh-mt-mb, ink=css("--ink"), muted=css("--muted"), grid=css("--rule");
+  var X=function(v){return ml+pw*(v-xmin)/(xmax-xmin);}, Y=function(v){return mt+ph*(1-(v-ymin)/(ymax-ymin));};
+  g.clearRect(0,0,W,Hh); g.font="11px system-ui,sans-serif"; g.lineWidth=1; g.strokeStyle=grid; g.fillStyle=muted;
+  tx.forEach(function(v){ g.beginPath(); g.moveTo(X(v),mt); g.lineTo(X(v),mt+ph); g.stroke(); g.textAlign="center"; g.fillText(fx(v),X(v),mt+ph+14); });
+  ty.forEach(function(v){ g.beginPath(); g.moveTo(ml,Y(v)); g.lineTo(ml+pw,Y(v)); g.stroke(); g.textAlign="right"; g.fillText(fy(v),ml-5,Y(v)+4); });
+  g.strokeStyle=muted; g.strokeRect(ml,mt,pw,ph);
+  g.fillStyle=ink; g.font="12px system-ui,sans-serif"; g.textAlign="center"; g.fillText(xl,ml+pw/2,Hh-5);
+  g.save(); g.translate(12,mt+ph/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y,ml:ml,mt:mt,pw:pw,ph:ph};
+}
+function poly(g,pts,col,w,dash){ g.strokeStyle=col; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0) g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,col,sq){ g.fillStyle=col; if(sq) g.fillRect(x-r,y-r,2*r,2*r); else { g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); } }
+function opL(g,f,V,z,col,w){ if(V<=0.001||V>=0.999) return; var Lv=(1-V)/V, ys=function(xx){return -Lv*xx+z/V;}; var x0=Math.max(0,(z/V-1)/Lv), x1=Math.min(1,(z/V)/Lv); poly(g,[[f.X(x0),f.Y(ys(x0))],[f.X(x1),f.Y(ys(x1))]],col,w); }
+function drawXY(){
+  var c=cur(S.P1,S.s), n1=SYS[S.key].n1, ink=css("--ink"), d1=R.d1, d2=R.d2;
+  var f=frame(g2,480,380,0,1,0,1,"x, "+n1+" in liquid","y, "+n1+" in vapour",[0,0.2,0.4,0.6,0.8,1],[0,0.2,0.4,0.6,0.8,1],function(v){return v.toFixed(1);},function(v){return v.toFixed(1);});
+  poly(g2,[[f.X(0),f.Y(0)],[f.X(1),f.Y(1)]],css("--muted"),1.2,[4,4]);
+  poly(g2,c.x.map(function(x,k){return [f.X(x),f.Y(c.y[k])];}),"#1f5fbf",2.6);
+  opL(g2,f,S.v1,S.z,"#a87c00",2.4); dot(g2,f.X(S.z),f.Y(S.z),5,ink,true); dot(g2,f.X(d1.x),f.Y(d1.y),6,"#c62828");
+  var zc=R.z2; opL(g2,f,S.v2,zc,"#7b3fb8",2.4); dot(g2,f.X(zc),f.Y(zc),5,"#7b3fb8",true); dot(g2,f.X(d2.x),f.Y(d2.y),6,"#c62828");
+  // connector between drums
+  if(S.mode==="vap") poly(g2,[[f.X(d1.x),f.Y(d1.y)],[f.X(d1.y),f.Y(d1.y)]],ink,1.6,[4,3]); else poly(g2,[[f.X(d1.x),f.Y(d1.y)],[f.X(d1.x),f.Y(d1.x)]],ink,1.6,[4,3]);
+  g2.font="600 11px system-ui,sans-serif"; g2.textAlign="left"; g2.fillStyle="#a87c00"; g2.fillText("drum 1 line",f.ml+10,f.mt+16); g2.fillStyle="#7b3fb8"; g2.fillText("drum 2 line",f.ml+10,f.mt+32);
+  g2.fillStyle=css("--muted"); g2.fillText("dashed: stream passed to drum 2",f.ml+10,f.mt+48);
+}
+function drawTxy(){
+  var c=cur(S.P1,S.s), ink=css("--ink"), n1=SYS[S.key].n1, i, N=c.x.length-1, d1=R.d1, d2=R.d2;
+  var Tl=1e9,Th=-1e9; c.T.forEach(function(t){Tl=Math.min(Tl,t);Th=Math.max(Th,t);});
+  var lo=Math.floor((Math.min(Tl,d1.T,d2.T)-6)/10)*10, hi=Math.ceil((Math.max(Th,d1.T,d2.T)+6)/10)*10, tk=[]; for(i=lo;i<=hi;i+=10) tk.push(i);
+  var f=frame(g1,480,380,0,1,lo,hi,"mole fraction "+n1+", x or y","T, °C",[0,0.2,0.4,0.6,0.8,1],tk,function(v){return v.toFixed(1);},function(v){return v;});
+  g1.fillStyle="rgba(168,124,0,0.10)"; g1.beginPath(); for(i=0;i<=N;i++){ var px=f.X(c.x[i]),py=f.Y(c.T[i]); if(i===0) g1.moveTo(px,py); else g1.lineTo(px,py); }
+  for(i=N;i>=0;i--) g1.lineTo(f.X(c.y[i]),f.Y(c.T[i])); g1.closePath(); g1.fill();
+  poly(g1,c.x.map(function(x,k){return [f.X(x),f.Y(c.T[k])];}),"#1f5fbf",2.6); poly(g1,c.x.map(function(x,k){return [f.X(c.y[k]),f.Y(c.T[k])];}),"#c62828",2.6);
+  [[d1,"#a87c00",S.z,"1"],[d2,"#7b3fb8",R.z2,"2"]].forEach(function(a){ var d=a[0]; poly(g1,[[f.X(d.x),f.Y(d.T)],[f.X(d.y),f.Y(d.T)]],a[1],2.6); dot(g1,f.X(d.x),f.Y(d.T),5,"#1f5fbf"); dot(g1,f.X(d.y),f.Y(d.T),5,"#c62828"); dot(g1,f.X(a[2]),f.Y(d.T),4.5,a[1],true);
+    g1.fillStyle=a[1]; g1.font="600 11px system-ui,sans-serif"; g1.textAlign="left"; g1.fillText("drum "+a[3]+", "+d.T.toFixed(1)+" °C",f.ml+8,f.Y(d.T)-6); });
+}
+function readouts(){
+  var d=SYS[S.key], F=S.F, d1=R.d1, d2=R.d2, V1=F*S.v1, L1=F-V1, f2=R.F2, V2=f2*S.v2, L2=f2-V2;
+  var rows='<tr><th>stream</th><th>kmol/h</th><th>'+d.n1+'</th></tr>'
+   +'<tr><td>Feed</td><td>'+F.toFixed(1)+'</td><td>'+S.z.toFixed(3)+'</td></tr>'
+   +'<tr><td>V₁</td><td>'+V1.toFixed(1)+'</td><td>'+d1.y.toFixed(3)+'</td></tr>'
+   +'<tr><td>L₁</td><td>'+L1.toFixed(1)+'</td><td>'+d1.x.toFixed(3)+'</td></tr>'
+   +'<tr><td>V₂</td><td>'+V2.toFixed(1)+'</td><td>'+d2.y.toFixed(3)+'</td></tr>'
+   +'<tr><td>L₂</td><td>'+L2.toFixed(1)+'</td><td>'+d2.x.toFixed(3)+'</td></tr>';
+  $("tab").innerHTML=rows;
+  var prodN=R.prodF, prodX=R.prodX;
+  var rec=prodN*prodX/(F*S.z), recS=(S.mode==="vap"?F*R.vTot*R.singleX:F*(1-R.single.V)*R.singleX)/(F*S.z);
+  var lightLoss=S.mode==="vap"?"light component in the final vapour":"heavy component removed in the final liquid";
+  var bal=S.mode==="vap"? F*S.z-(V2*d2.y+L2*d2.x+L1*d1.x) : F*S.z-(V1*d1.y+V2*d2.y+L2*d2.x);
+  $("nums").innerHTML='<div class="hd">Drums</div>'
+   +'<dt>Drum 1 T, drum 2 T</dt><dd>'+d1.T.toFixed(1)+', '+d2.T.toFixed(1)+' °C</dd>'
+   +'<dt>Drum 2 feed composition</dt><dd>'+R.z2.toFixed(3)+'</dd>'
+   +'<div class="hd">Product: '+R.prodName+'</div>'
+   +'<dt>Flow</dt><dd>'+prodN.toFixed(1)+' kmol/h</dd>'
+   +'<dt>Purity of '+d.n1+'</dt><dd class="big">'+prodX.toFixed(3)+'</dd>'
+   +'<dt>Recovery of '+d.n1+' from the feed</dt><dd>'+(100*rec).toFixed(1)+' %</dd>'
+   +'<div class="hd">Against one drum, same product yield</div>'
+   +'<dt>Single drum purity</dt><dd>'+R.singleX.toFixed(3)+'</dd>'
+   +'<dt>Gain from the second drum</dt><dd class="good">'+((prodX-R.singleX)>=0?'+':'')+(prodX-R.singleX).toFixed(3)+'</dd>'
+   +'<dt>Material balance</dt><dd class="good">'+(Math.abs(bal)<1e-6*F?'✓ closes':bal.toExponential(1))+'</dd>';
+}
+function labels(){
+  var d=SYS[S.key];
+  $("ov1").textContent=S.v1.toFixed(2); $("ov2").textContent=S.v2.toFixed(2); $("oP1").textContent=S.P1+" kPa"; $("oP2").textContent=S.P2+" kPa"; $("oz").textContent=S.z.toFixed(2); $("oF").textContent=S.F; $("oni").textContent=S.s.toFixed(2);
+  $("zl").textContent="Feed mole fraction of "+d.n1+", z";
+  Array.prototype.forEach.call($("sysseg").querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",b.dataset.s===S.key);});
+  Array.prototype.forEach.call($("modeseg").querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",b.dataset.m===S.mode);});
+}
+function update(){ labels(); solve(); readouts(); drawXY(); drawTxy(); }
+var t0=performance.now(); function loop(now){ drawSchem((now-t0)/1000); requestAnimationFrame(loop); }
+["v1","v2","P1","P2","z","F","ni"].forEach(function(id){ $(id).addEventListener("input",function(){ var v=+$(id).value; if(id==="ni") S.s=v; else S[id]=v; update(); }); });
+Array.prototype.forEach.call($("sysseg").querySelectorAll("button"),function(b){ b.addEventListener("click",function(){ S.key=b.dataset.s; if(S.key==="EW"){ S.s=1; S.z=0.3; } else { S.s=0; S.z=0.5; } $("ni").value=S.s; $("z").value=S.z; update(); }); });
+Array.prototype.forEach.call($("modeseg").querySelectorAll("button"),function(b){ b.addEventListener("click",function(){ S.mode=b.dataset.m; update(); }); });
+update(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

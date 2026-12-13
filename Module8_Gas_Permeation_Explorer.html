@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gas Permeation Explorer: one module to many</title>
+<style>
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --cell:#f7f9fb; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --grid:#e1e6ec;
+  --navy:#1c3f6e; --gold:#a87c00; --chip:#e8edf3;
+  --liq:#1f5fbf; --sol:#c62828; --ok:#18803a; --bad:#c4302b;
+  --s1:#c62828; --s2:#1a7f37; --s3:#7b3fb8; --s4:#d98a00; --s5:#0e8a8a; --s6:#b4348a;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0f151c; --panel:#161e28; --cell:#1b2531; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#263241;
+    --navy:#9cc2f3; --gold:#e6b93e; --chip:#202b38; --liq:#6aa8ff; --sol:#ff8176; --ok:#5ccf80; --bad:#ff8176;
+    --s1:#ff8176; --s2:#5ccf80; --s3:#c39bf0; --s4:#f0b34a; --s5:#4fd1d1; --s6:#f08ccf; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;padding:18px 16px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:2px 0 4px;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:95ch}
+.app{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,0.85fr);gap:16px;align-items:start}
+@media (max-width:950px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
+svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--navy);border-radius:5px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1;font:inherit;font-size:13.5px;font-weight:500;border:0;background:transparent;color:var(--navy);padding:6px 8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel)}
+.btn{font:inherit;font-size:13px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:8px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+dl.nums dd.good{color:var(--ok);font-weight:600}dl.nums dd.big{font-size:16px;font-weight:600;color:var(--navy)}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-family:var(--mono)}
+th,td{padding:3px 6px;text-align:right;border-bottom:1px solid var(--rule)}
+th{color:var(--muted);font-family:var(--sans);font-weight:600;font-size:12px}
+td:first-child,th:first-child{text-align:left}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.note{font-size:13.5px}.note p{margin:0 0 6px}.note b{color:var(--navy)}
+.ax{stroke:var(--muted);stroke-width:1;fill:none}.gl{stroke:var(--grid);stroke-width:1;fill:none}
+.tk{font-size:11px;fill:var(--muted)}.lb{font-size:12px;fill:var(--ink)}.lbs{font-size:11px;color:var(--muted)}
+.hide{display:none!important}
+.warn{color:var(--bad);font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow">CHE 316 · Module 8 · Membranes</div>
+    <h1>Gas permeation explorer: one module, or several</h1>
+    <p>Perfectly mixed binary gas permeation, as in Example 8.2. Fix the total membrane area and feed, then compare one large module, parallel modules, modules in series on the retentate, and a two-stage cascade with recycle. Defaults reproduce Example 8.2 (CO₂/N₂, A = 50 m², θ ≈ 0.32, y<sub>p</sub> = 0.40).</p>
+  </div>
+
+  <div class="app">
+    <div class="panel">
+      <div class="card">
+        <h2>Membrane diagram: permeate y<sub>p</sub> against retentate y<sub>r</sub></h2>
+        <svg id="plot" viewBox="0 0 660 440" role="img" aria-label="Product distribution curve with operating lines"></svg>
+        <div class="lbs" id="plotcap" style="margin:2px 6px 0;color:var(--muted)"></div>
+      </div>
+      <div class="card">
+        <h2>Flow diagram</h2>
+        <svg id="flow" viewBox="0 0 660 260" role="img" aria-label="Flow diagram"></svg>
+      </div>
+      <div class="card">
+        <h2>Purity against recovery, sweeping total area (same feed)</h2>
+        <svg id="pr" viewBox="0 0 660 330"></svg>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <h2>Arrangement</h2>
+        <div class="seg" id="modeseg">
+          <button data-m="single" aria-pressed="true">Single</button>
+          <button data-m="parallel" aria-pressed="false">Parallel</button>
+          <button data-m="series" aria-pressed="false">Series</button>
+          <button data-m="cascade" aria-pressed="false">Cascade</button>
+        </div>
+        <div class="presets">
+          <button class="btn" data-p="ex82">Example 8.2</button>
+          <button class="btn" data-p="hi">α = 50</button>
+          <button class="btn" data-p="ser">Series × 3</button>
+          <button class="btn" data-p="cas">2-stage cascade</button>
+        </div>
+        <div class="sl" id="Nrow"><label for="N">Number of modules, N</label><output id="oN"></output>
+          <input id="N" type="range" min="1" max="6" step="1" value="3"></div>
+        <div class="sl" id="frow"><label for="fs">Area in stage 1 (cascade)</label><output id="ofs"></output>
+          <input id="fs" type="range" min="0.1" max="0.9" step="0.05" value="0.6">
+          <span class="sub">Stage 1 permeate is the feed of stage 2. Stage 2 retentate is recycled to the feed of stage 1 (recompression assumed).</span></div>
+        <div class="sl"><label for="A">Total membrane area (m²)</label><output id="oA"></output>
+          <input id="A" type="range" min="2" max="400" step="1" value="50"></div>
+        <div class="sl"><label for="Fm">Feed flow (mol/min)</label><output id="oFm"></output>
+          <input id="Fm" type="range" min="1" max="50" step="0.5" value="10"></div>
+        <div class="sl"><label for="z">Feed mole fraction of A, z</label><output id="oz"></output>
+          <input id="z" type="range" min="0.02" max="0.9" step="0.01" value="0.20"></div>
+      </div>
+
+      <div class="card">
+        <h2>Membrane and pressures</h2>
+        <div class="sl"><label for="PA">Permeability of A, P<sub>A</sub> (Barrer)</label><output id="oPA"></output>
+          <input id="PA" type="range" min="1" max="500" step="1" value="75"></div>
+        <div class="sl"><label for="PB">Permeability of B, P<sub>B</sub> (Barrer)</label><output id="oPB"></output>
+          <input id="PB" type="range" min="0.2" max="100" step="0.01" value="4.43">
+          <span class="sub" id="alph"></span></div>
+        <div class="sl"><label for="t">Thickness (µm)</label><output id="ot"></output>
+          <input id="t" type="range" min="0.1" max="5" step="0.1" value="1"></div>
+        <div class="sl"><label for="pr">Retentate pressure (atm)</label><output id="opr"></output>
+          <input id="pr" type="range" min="1.5" max="20" step="0.1" value="5.5"></div>
+        <div class="sl"><label for="pp">Permeate pressure (atm)</label><output id="opp"></output>
+          <input id="pp" type="range" min="0.1" max="3" step="0.01" value="1.01"></div>
+        <div class="warn hide" id="warn"></div>
+      </div>
+
+      <div class="card">
+        <h2>Result</h2>
+        <dl class="nums" id="nums"></dl>
+      </div>
+
+      <div class="card">
+        <h2>Per module</h2>
+        <table id="tab"></table>
+      </div>
+
+      <div class="card note">
+        <h2>What is going on</h2>
+        <p><b>One module</b> is the Example 8.2 calculation: the product-distribution curve and the operating line (slope −(1−θ)/θ through (z, z)) meet at the module's y<sub>r</sub>, y<sub>p</sub>. The area fixes where.</p>
+        <p><b>Parallel modules</b> split the feed and the area equally. Nothing changes: it is the same as one module of area N·A.</p>
+        <p><b>Series on the retentate</b> feeds each module with the previous retentate and pools the permeates. It raises recovery of A, but the pooled permeate is less pure than the first module's.</p>
+        <p><b>Cascade</b> treats the stage-1 permeate again. The final permeate is purer, but recompression and recycle cost energy, and recovery falls unless the recycle is closed.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var COLS=["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--s5)","var(--s6)"];
+var BARRER=3.3485e-16, ATM=101325;
+var st={mode:"single",N:3,fs:0.6,A:50,Fm:10,z:0.20,PA:75,PB:4.43,t:1,pr:5.5,pp:1.01};
+
+function props(){
+  var o={};
+  o.al=st.PA/st.PB; o.PbA=st.PA*BARRER/(st.t*1e-6); o.PbB=st.PB*BARRER/(st.t*1e-6);
+  o.pr=st.pr*ATM; o.pp=st.pp*ATM; o.rr=st.pp/st.pr; return o;
+}
+function fpd(y,o){ return y*((o.al-1)*o.rr*(1-y)+1)/(o.al-(o.al-1)*y); }   // y_r from y_p
+
+/* one perfectly mixed module: feed F (mol/min), mole fraction z, area A (m2) */
+function solveYp(th,z,o){
+  var lo=z,hi=1,k,mid,g;
+  for(k=0;k<55;k++){ mid=(lo+hi)/2; g=fpd(mid,o)-(z-th*mid)/(1-th); if(g<0) lo=mid; else hi=mid; }
+  return (lo+hi)/2;
+}
+function areaNeeded(th,F,z,o){
+  var yp=solveYp(th,z,o), yr=(z-th*yp)/(1-th);
+  if(yr<0||yr>1) return Infinity;
+  var JA=o.PbA*(o.pr*yr-o.pp*yp), JB=o.PbB*(o.pr*(1-yr)-o.pp*(1-yp)), Jt=JA+JB;
+  if(!(JA>0)||!(JB>-1e-18)||!(Jt>0)) return Infinity;
+  return th*F/(60*Jt);
+}
+function module_(F,z,A,o){
+  var lo=1e-9,hi=1-1e-9,k,mid;
+  for(k=0;k<55;k++){ mid=(lo+hi)/2; if(areaNeeded(mid,F,z,o)<A) lo=mid; else hi=mid; }
+  var th=(lo+hi)/2, yp=solveYp(th,z,o), yr=(z-th*yp)/(1-th);
+  return {F:F,z:z,A:A,th:th,yp:yp,yr:yr,Fp:th*F,Fr:(1-th)*F};
+}
+
+function runArr(mode,N,fs,A,Fm,z,o){
+  var mods=[], i, Fp=0, Ap=0, r, out={};
+  if(mode==="single"){ mods.push(module_(Fm,z,A,o)); }
+  else if(mode==="parallel"){ for(i=0;i<N;i++) mods.push(module_(Fm/N,z,A/N,o)); }
+  else if(mode==="series"){ var F=Fm, zz=z; for(i=0;i<N;i++){ r=module_(F,zz,A/N,o); mods.push(r); F=r.Fr; zz=r.yr; } }
+  else {
+    var R=0,zR=z,F1,z1,m1,m2,k,Rn,zRn;
+    for(k=0;k<200;k++){
+      F1=Fm+R; z1=(Fm*z+R*zR)/F1;
+      m1=module_(F1,z1,A*fs,o); m2=module_(m1.Fp,m1.yp,A*(1-fs),o);
+      Rn=m2.Fr; zRn=m2.yr;
+      if(Math.abs(Rn-R)<1e-9*Fm && Math.abs(zRn-zR)<1e-9){ R=Rn; zR=zRn; break; }
+      R=0.5*R+0.5*Rn; zR=0.5*zR+0.5*zRn;
+    }
+    F1=Fm+R; z1=(Fm*z+R*zR)/F1; m1=module_(F1,z1,A*fs,o); m2=module_(m1.Fp,m1.yp,A*(1-fs),o);
+    mods=[m1,m2]; out.R=R; out.zR=zR;
+  }
+  if(mode==="cascade"){
+    out.Fprod=mods[1].Fp; out.yprod=mods[1].yp; out.Fret=mods[0].Fr; out.yret=mods[0].yr;
+  } else {
+    var co2=0; mods.forEach(function(m){Fp+=m.Fp; co2+=m.Fp*m.yp;});
+    if(mode==="parallel"){ out.Fret=mods.reduce(function(a,m){return a+m.Fr;},0); out.yret=mods[0].yr; }
+    else { out.Fret=mods[mods.length-1].Fr; out.yret=mods[mods.length-1].yr; }
+    out.Fprod=Fp; out.yprod=Fp>0?co2/Fp:0;
+  }
+  out.rec=out.Fprod*out.yprod/(Fm*z); out.mods=mods; out.mode=mode;
+  return out;
+}
+
+/* ---- helpers ---- */
+function niceStep(range,n){var raw=range/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p;return (f<1.5?1:f<3?2:f<7?5:10)*p;}
+function ft(v){return (Math.round(v*1e6)/1e6).toString();}
+function p3(x){return x.toFixed(3);}
+
+/* ---- membrane diagram ---- */
+function drawPlot(r,o){
+  var W=660,H=440,mL=60,mR=16,mT=14,mB=46,pw=W-mL-mR,ph=H-mT-mB,s="",i,v;
+  var xm=0.1; r.mods.forEach(function(m){ if(m.z>xm) xm=m.z; }); xm=Math.min(1,xm*1.12+0.02);
+  var X=function(c){return mL+pw*c/xm;}, Y=function(q){return mT+ph*(1-q);};
+  var xs=niceStep(xm,6);
+  for(v=0;v<=xm*1.0001;v+=xs) s+='<line class="gl" x1="'+X(v)+'" y1="'+mT+'" x2="'+X(v)+'" y2="'+(mT+ph)+'"/><text class="tk" x="'+X(v)+'" y="'+(mT+ph+16)+'" text-anchor="middle">'+ft(v)+'</text>';
+  for(v=0;v<=1.0001;v+=0.2) s+='<line class="gl" x1="'+mL+'" y1="'+Y(v)+'" x2="'+(mL+pw)+'" y2="'+Y(v)+'"/><text class="tk" x="'+(mL-6)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+ft(v)+'</text>';
+  s+='<rect class="ax" x="'+mL+'" y="'+mT+'" width="'+pw+'" height="'+ph+'"/>';
+  s+='<text class="lb" x="'+(mL+pw/2)+'" y="'+(H-8)+'" text-anchor="middle">y_r, retentate mole fraction of A</text>';
+  s+='<text class="lb" transform="translate(16 '+(mT+ph/2)+') rotate(-90)" text-anchor="middle">y_p, permeate mole fraction of A</text>';
+  s+='<clipPath id="clp"><rect x="'+mL+'" y="'+mT+'" width="'+pw+'" height="'+ph+'"/></clipPath><g clip-path="url(#clp)">';
+  s+='<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+X(xm)+'" y2="'+Y(xm)+'" stroke="var(--muted)" stroke-dasharray="3 4"/>';
+  var pts=[]; for(i=0;i<=200;i++){ var y=i/200; pts.push(X(fpd(y,o)).toFixed(1)+","+Y(y).toFixed(1)); }
+  s+='<polyline points="'+pts.join(" ")+'" fill="none" stroke="var(--liq)" stroke-width="2.6"/>';
+  var show = r.mode==="parallel" ? [r.mods[0]] : r.mods;
+  show.forEach(function(m,k){
+    var col=COLS[k%6];
+    s+='<line x1="'+X(m.z)+'" y1="'+Y(m.z)+'" x2="'+X(m.yr)+'" y2="'+Y(m.yp)+'" stroke="'+col+'" stroke-width="2.4"/>';
+    s+='<rect x="'+(X(m.z)-4)+'" y="'+(Y(m.z)-4)+'" width="8" height="8" fill="'+col+'"/>';
+    s+='<circle cx="'+X(m.yr)+'" cy="'+Y(m.yp)+'" r="5" fill="'+col+'"/>';
+  });
+  s+='</g>';
+  s+='<text x="'+(mL+10)+'" y="'+(mT+18)+'" class="lb" style="fill:var(--liq)">product distribution curve, α = '+o.al.toFixed(1)+', p_p/p_r = '+o.rr.toFixed(3)+'</text>';
+  $("plot").innerHTML=s;
+  $("plotcap").textContent = "Squares: module feed (z, z) on the diagonal. Circles: (y_r, y_p). Operating line slope = −(1−θ)/θ." + (r.mode==="parallel"?" Parallel modules are identical; one is drawn.":"");
+}
+
+/* ---- flow diagram ---- */
+function arrow(x1,y1,x2,y2,cls){ var col=cls==="s"?"var(--sol)":"var(--liq)", id=cls==="s"?"as":"al";
+  return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+col+'" stroke-width="2.4" marker-end="url(#'+id+')"/>'; }
+function txt(x,y,t,c,a){ return '<text x="'+x+'" y="'+y+'" font-size="11" fill="'+(c||"var(--ink)")+'" text-anchor="'+(a||"middle")+'">'+t+'</text>'; }
+function box(x,y,w,h,t){ return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="5" fill="var(--cell)" stroke="var(--navy)" stroke-width="2"/>'+txt(x+w/2,y+h/2+4,t,"var(--ink)").replace('font-size="11"','font-size="12" font-weight="600"'); }
+function drawFlow(r){
+  var s='<defs><marker id="al" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--liq)"/></marker><marker id="as" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--sol)"/></marker></defs>';
+  var m=r.mods, N=m.length, i, bw, x0, gap, by=115, bh=50;
+  var F=st.Fm, z=st.z;
+  if(r.mode==="single"){
+    s+=box(280,by,100,bh,"Module")+arrow(190,by+25,280,by+25,"l")+txt(190,by+8,"feed "+F.toFixed(1)+" mol/min","var(--liq)","start")+txt(190,by+42,"z = "+p3(z),"var(--liq)","start");
+    s+=arrow(380,by+25,470,by+25,"l")+txt(385,by+8,"retentate","var(--liq)","start")+txt(385,by+42,"y_r = "+p3(m[0].yr),"var(--liq)","start");
+    s+=arrow(330,by,330,by-60,"s")+txt(340,by-40,"permeate "+m[0].Fp.toFixed(2)+" mol/min","var(--sol)","start")+txt(340,by-26,"y_p = "+p3(m[0].yp),"var(--sol)","start");
+  } else if(r.mode==="parallel"){
+    bw=Math.min(80,(560/N)-18); gap=(560-N*bw)/Math.max(N-1,1); x0=50; if(N===1){x0=290;gap=0;}
+    var yh=by+bh+36;
+    s+='<line x1="'+(x0+bw/2)+'" y1="'+yh+'" x2="'+(x0+(N-1)*(bw+gap)+bw/2)+'" y2="'+yh+'" stroke="var(--liq)" stroke-width="2.4"/>';
+    s+='<line x1="'+(x0+bw/2)+'" y1="'+(by-34)+'" x2="'+(x0+(N-1)*(bw+gap)+bw/2)+'" y2="'+(by-34)+'" stroke="var(--sol)" stroke-width="2.4"/>';
+    for(i=0;i<N;i++){ var x=x0+i*(bw+gap);
+      s+=box(x,by,bw,bh,"M"+(i+1))+arrow(x+bw/2,yh,x+bw/2,by+bh,"l");
+      s+='<line x1="'+(x+bw/2)+'" y1="'+by+'" x2="'+(x+bw/2)+'" y2="'+(by-34)+'" stroke="var(--sol)" stroke-width="2.4"/>'; }
+    s+=txt(20,yh+16,"feed "+F.toFixed(1)+" mol/min split equally, z = "+p3(z),"var(--liq)","start");
+    s+=txt(20,by-42,"pooled permeate "+r.Fprod.toFixed(2)+" mol/min, y = "+p3(r.yprod),"var(--sol)","start");
+    s+=txt(20,yh+32,"each module: θ = "+p3(m[0].th)+" (same as one big module)","var(--muted)","start");
+  } else if(r.mode==="series"){
+    bw=Math.min(84,(520/N)-16); gap=(540-N*bw)/Math.max(N-1,1); x0=70; if(N===1){x0=290;gap=0;}
+    var yp=by-46;
+    s+='<line x1="'+(x0+bw/2)+'" y1="'+yp+'" x2="'+(x0+(N-1)*(bw+gap)+bw/2)+'" y2="'+yp+'" stroke="var(--sol)" stroke-width="2.4"/>';
+    s+=arrow(x0-52,by+25,x0,by+25,"l")+txt(x0-60,by+8,"feed","var(--liq)","start")+txt(x0-60,by+42,"z="+p3(z),"var(--liq)","start");
+    for(i=0;i<N;i++){ var xx=x0+i*(bw+gap);
+      s+=box(xx,by,bw,bh,"M"+(i+1));
+      s+='<line x1="'+(xx+bw/2)+'" y1="'+by+'" x2="'+(xx+bw/2)+'" y2="'+yp+'" stroke="var(--sol)" stroke-width="2.4"/>';
+      s+=txt(xx+bw/2,by+bh+16,"yp="+p3(m[i].yp),"var(--sol)");
+      if(i<N-1){ s+=arrow(xx+bw,by+25,xx+bw+gap,by+25,"l")+txt(xx+bw+gap/2,by+18,p3(m[i].yr),"var(--liq)"); } }
+    var xe=x0+(N-1)*(bw+gap)+bw;
+    s+=arrow(xe,by+25,xe+52,by+25,"l")+txt(xe+4,by+8,"retentate","var(--liq)","start")+txt(xe+4,by+42,"y_r="+p3(m[N-1].yr),"var(--liq)","start");
+    s+=txt(20,yp-8,"pooled permeate "+r.Fprod.toFixed(2)+" mol/min, y = "+p3(r.yprod),"var(--sol)","start");
+  } else {
+    s+=box(190,by,110,bh,"Stage 1")+box(400,by,110,bh,"Stage 2");
+    s+=arrow(100,by+25,190,by+25,"l")+txt(100,by+8,"feed "+F.toFixed(1),"var(--liq)","start")+txt(100,by+42,"z="+p3(z),"var(--liq)","start");
+    s+=arrow(245,by+bh,245,by+bh+50,"l")+txt(255,by+bh+34,"retentate "+r.Fret.toFixed(2)+", y="+p3(r.yret),"var(--liq)","start");
+    s+=arrow(300,by+15,400,by+15,"s")+txt(350,by+8,"permeate 1","var(--sol)")+txt(350,by-4,"y="+p3(m[0].yp)+", "+m[0].Fp.toFixed(2),"var(--sol)");
+    s+=arrow(510,by+15,590,by+15,"s")+txt(515,by+8,"product","var(--sol)","start")+txt(515,by-4,r.Fprod.toFixed(2)+" mol/min, y="+p3(r.yprod),"var(--sol)","start");
+    s+='<path d="M455,'+(by+bh)+' L455,'+(by+bh+40)+' L215,'+(by+bh+40)+' L215,'+(by+bh+2)+'" fill="none" stroke="var(--liq)" stroke-width="2.4" stroke-dasharray="5 4" marker-end="url(#al)"/>';
+    s+=txt(335,by+bh+56,"recycle "+r.R.toFixed(2)+" mol/min, y = "+p3(r.zR),"var(--liq)");
+    s+=txt(190,by-14,"feed to stage 1: "+m[0].F.toFixed(2)+" mol/min, z = "+p3(m[0].z),"var(--muted)","start");
+  }
+  s+=txt(12,250,"blue = retentate side / feed","var(--liq)","start")+txt(190,250,"red = permeate","var(--sol)","start");
+  $("flow").innerHTML=s;
+}
+
+/* ---- purity-recovery sweep ---- */
+function drawPR(cur,o){
+  var W=660,H=330,mL=56,mR=16,mT=12,mB=42,pw=W-mL-mR,ph=H-mT-mB,s="",v,i,k;
+  var areas=[]; for(i=0;i<16;i++) areas.push(4*Math.pow(100,i/15));
+  var sets=[{n:"single / parallel",mode:"single",c:"var(--liq)"}];
+  if(st.N>1) sets.push({n:"series × "+st.N,mode:"series",c:"var(--s2)",N:st.N});
+  sets.push({n:"2-stage cascade",mode:"cascade",c:"var(--s1)"});
+  var curves=sets.map(function(S){ return areas.map(function(a){
+    var q=runArr(S.mode,S.N||1,st.fs,a,st.Fm,st.z,o); return [q.rec,q.yprod]; }); });
+  var xmin=0,xmax=1,ymin=Math.floor(st.z*10)/10,ymax=1;
+  var X=function(c){return mL+pw*(c-xmin)/(xmax-xmin);}, Y=function(q){return mT+ph*(1-(q-ymin)/(ymax-ymin));};
+  for(v=0;v<=1.0001;v+=0.2) s+='<line class="gl" x1="'+X(v)+'" y1="'+mT+'" x2="'+X(v)+'" y2="'+(mT+ph)+'"/><text class="tk" x="'+X(v)+'" y="'+(mT+ph+16)+'" text-anchor="middle">'+ft(v)+'</text>';
+  var ys=niceStep(ymax-ymin,5);
+  for(v=ymin;v<=ymax+1e-9;v+=ys) s+='<line class="gl" x1="'+mL+'" y1="'+Y(v)+'" x2="'+(mL+pw)+'" y2="'+Y(v)+'"/><text class="tk" x="'+(mL-6)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+ft(v)+'</text>';
+  s+='<rect class="ax" x="'+mL+'" y="'+mT+'" width="'+pw+'" height="'+ph+'"/>';
+  s+='<text class="lb" x="'+(mL+pw/2)+'" y="'+(H-6)+'" text-anchor="middle">recovery of A in the product</text>';
+  s+='<text class="lb" transform="translate(14 '+(mT+ph/2)+') rotate(-90)" text-anchor="middle">product purity, mole fraction A</text>';
+  curves.forEach(function(c,ci){
+    s+='<polyline fill="none" stroke="'+sets[ci].c+'" stroke-width="2.4" points="'+c.map(function(p){return X(p[0]).toFixed(1)+","+Y(Math.max(p[1],ymin)).toFixed(1);}).join(" ")+'"/>';
+    s+='<text x="'+(mL+10)+'" y="'+(mT+16+ci*15)+'" font-size="11.5" fill="'+sets[ci].c+'">● '+sets[ci].n+'</text>';
+  });
+  s+='<circle cx="'+X(cur.rec)+'" cy="'+Y(cur.yprod)+'" r="8" fill="none" stroke="var(--ink)" stroke-width="2"/>';
+  s+='<text x="'+(mL+pw-6)+'" y="'+(mT+ph-8)+'" font-size="11" fill="var(--muted)" text-anchor="end">area swept 4 to 400 m²; ring = current setting</text>';
+  $("pr").innerHTML=s;
+}
+
+/* ---- results ---- */
+function fill(r,o){
+  var Fm=st.Fm,z=st.z,fed=Fm*z,i,h="";
+  var one=runArr("single",1,st.fs,st.A,Fm,z,o);
+  var bal=Fm-r.Fprod-r.Fret, balA=fed-r.Fprod*r.yprod-r.Fret*r.yret;
+  var n='<div class="hd">Product (permeate)</div>'
+   +'<dt>Purity of A, y</dt><dd class="big">'+p3(r.yprod)+'</dd>'
+   +'<dt>Flow</dt><dd>'+r.Fprod.toFixed(3)+' mol/min</dd>'
+   +'<dt>Recovery of A</dt><dd class="big">'+(100*r.rec).toFixed(1)+' %</dd>'
+   +'<div class="hd">Retentate</div>'
+   +'<dt>Flow</dt><dd>'+r.Fret.toFixed(3)+' mol/min</dd>'
+   +'<dt>Mole fraction of A</dt><dd>'+p3(r.yret)+'</dd>'
+   +'<div class="hd">Overall</div>'
+   +'<dt>Overall cut, F<sub>P</sub>/F<sub>m</sub></dt><dd>'+p3(r.Fprod/Fm)+'</dd>'
+   +'<dt>Selectivity α</dt><dd>'+o.al.toFixed(1)+'</dd>'
+   +'<dt>Total area</dt><dd>'+st.A.toFixed(0)+' m²</dd>'
+   +'<dt>Mass balance (total, A)</dt><dd class="good">'+((Math.abs(bal)<1e-6*Fm&&Math.abs(balA)<1e-6*Fm)?'✓ closes':'off by '+bal.toExponential(1))+'</dd>'
+   +'<div class="hd">Against a single module of the same area</div>'
+   +'<dt>Single: purity, recovery</dt><dd>'+p3(one.yprod)+', '+(100*one.rec).toFixed(1)+' %</dd>'
+   +'<dt>Change in purity</dt><dd>'+((r.yprod-one.yprod)>=0?'+':'')+p3(r.yprod-one.yprod)+'</dd>'
+   +'<dt>Change in recovery</dt><dd>'+((r.rec-one.rec)>=0?'+':'')+(100*(r.rec-one.rec)).toFixed(1)+' points</dd>';
+  $("nums").innerHTML=n;
+  h='<tr><th>module</th><th>feed</th><th>z</th><th>θ</th><th>y<sub>p</sub></th><th>y<sub>r</sub></th><th>A, m²</th></tr>';
+  r.mods.forEach(function(m,k){ h+='<tr><td><span class="dot" style="background:'+COLS[k%6]+'"></span>'+(r.mode==="cascade"?"Stage "+(k+1):k+1)+'</td><td>'+m.F.toFixed(2)+'</td><td>'+p3(m.z)+'</td><td>'+p3(m.th)+'</td><td>'+p3(m.yp)+'</td><td>'+p3(m.yr)+'</td><td>'+m.A.toFixed(1)+'</td></tr>'; });
+  $("tab").innerHTML=h;
+}
+
+/* ---- controls ---- */
+function update(){
+  var o=props();
+  $("oN").textContent=st.N; $("ofs").textContent=(100*st.fs).toFixed(0)+" % of area"; $("oA").textContent=st.A.toFixed(0)+" m²";
+  $("oFm").textContent=st.Fm.toFixed(1); $("oz").textContent=st.z.toFixed(2); $("oPA").textContent=st.PA.toFixed(0);
+  $("oPB").textContent=st.PB.toFixed(2); $("ot").textContent=st.t.toFixed(1); $("opr").textContent=st.pr.toFixed(1); $("opp").textContent=st.pp.toFixed(2);
+  $("alph").textContent="Selectivity α = P_A/P_B = "+o.al.toFixed(1);
+  $("Nrow").classList.toggle("hide",!(st.mode==="parallel"||st.mode==="series"));
+  $("frow").classList.toggle("hide",st.mode!=="cascade");
+  Array.prototype.forEach.call($("modeseg").querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",b.dataset.m===st.mode);});
+  var w=$("warn");
+  if(st.pr<=st.pp){ w.textContent="Retentate pressure must exceed permeate pressure."; w.classList.remove("hide"); return; }
+  w.classList.add("hide");
+  var r=runArr(st.mode,st.N,st.fs,st.A,st.Fm,st.z,o);
+  drawPlot(r,o); drawFlow(r); fill(r,o); drawPR(r,o);
+}
+["N","fs","A","Fm","z","PA","PB","t","pr","pp"].forEach(function(id){ $(id).addEventListener("input",function(){ st[id]=+$(id).value; update(); }); });
+Array.prototype.forEach.call($("modeseg").querySelectorAll("button"),function(b){b.addEventListener("click",function(){st.mode=b.dataset.m;update();});});
+function setAll(o){ for(var k in o){ st[k]=o[k]; if($(k)) $(k).value=o[k]; } update(); }
+Array.prototype.forEach.call(document.querySelectorAll(".presets button"),function(b){b.addEventListener("click",function(){
+  var base={A:50,Fm:10,z:0.20,PA:75,PB:4.43,t:1,pr:5.5,pp:1.01,N:3,fs:0.6,mode:"single"}, p=b.dataset.p;
+  if(p==="hi") base.PB=1.5; else if(p==="ser"){ base.mode="series"; base.N=3; } else if(p==="cas"){ base.mode="cascade"; }
+  setAll(base);
+});});
+update();
+})();
+</script>
+</body>
+</html>

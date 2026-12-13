@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Fixed-Bed Adsorber Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: bed schematic on the left (sticky), instruments on the right, plots underneath. */
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --cell:#f7f9fb; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --grid:#e1e6ec;
+  --navy:#1c3f6e; --gold:#a87c00; --chip:#e8edf3; --steel:#44546a;
+  --carbon:#59657a; --carbon-edge:#2f3a4c; --load:#d9531e; --gas:#d9531e; --used:#2a6fd0; --used-bg:rgba(42,111,208,.20); --unused-bg:rgba(217,83,30,.22);
+  --ok:#18803a; --warn:#a56d00; --bad:#c4302b; --flood:#c4302b;
+  --ok-bg:rgba(24,128,58,.13); --warn-bg:rgba(176,120,0,.17); --bad-bg:rgba(196,48,43,.15); --info-bg:rgba(42,111,208,.13);
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0f151c; --panel:#161e28; --cell:#1b2531; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#263241;
+    --navy:#9cc2f3; --gold:#e6b93e; --chip:#202b38; --steel:#8fa1b6;
+    --carbon:#7b879b; --carbon-edge:#1a222d; --load:#f07a45; --gas:#ff9a66; --used:#6aa8ff; --used-bg:rgba(106,168,255,.22); --unused-bg:rgba(240,122,69,.26);
+    --ok:#5ccf80; --warn:#e2ad3b; --bad:#ff8176; --flood:#ff8176;
+    --ok-bg:rgba(92,207,128,.15); --warn-bg:rgba(226,173,59,.18); --bad-bg:rgba(255,129,118,.18); --info-bg:rgba(106,168,255,.16);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0f151c; --panel:#161e28; --cell:#1b2531; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#263241;
+  --navy:#9cc2f3; --gold:#e6b93e; --chip:#202b38; --steel:#8fa1b6;
+  --carbon:#7b879b; --carbon-edge:#1a222d; --load:#f07a45; --gas:#ff9a66; --used:#6aa8ff; --used-bg:rgba(106,168,255,.22); --unused-bg:rgba(240,122,69,.26);
+  --ok:#5ccf80; --warn:#e2ad3b; --bad:#ff8176; --flood:#ff8176;
+  --ok-bg:rgba(92,207,128,.15); --warn-bg:rgba(226,173,59,.18); --bad-bg:rgba(255,129,118,.18); --info-bg:rgba(106,168,255,.16);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;
+  padding-block:18px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);width:100%}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:0;text-wrap:balance;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:75ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--navy);border-radius:5px;overflow:hidden}
+.seg button{font:inherit;font-weight:500;border:0;background:transparent;color:var(--navy);padding:7px 16px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel)}
+.btn{font:inherit;font-size:13.5px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:6px 11px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.btn[aria-pressed="true"]{border-color:var(--navy)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted)}
+.app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(330px,0.9fr);gap:16px;align-items:start}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px;min-width:0}
+@media (min-width:901px){.stage.sticky{position:sticky;top:calc(10px + env(safe-area-inset-top,0px))}}
+#col{display:block;width:100%;height:auto;max-height:calc(100vh - 90px);font-family:var(--sans)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:6px 6px 0;font-size:12.5px;color:var(--ink)}.legend span{display:inline-flex;align-items:center;gap:6px}.legend svg{width:34px;height:16px;flex:none}
+.cap{margin:4px 6px 2px;font-size:12.5px;color:var(--muted)}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.group{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px 14px;min-width:0}
+.group h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px}
+/* regime */
+.chip{display:inline-block;font-weight:600;font-size:14px;padding:3px 10px;border-radius:4px;border:1.5px solid currentColor}
+.chip.ok{color:var(--ok);background:var(--ok-bg)} .chip.warn{color:var(--warn);background:var(--warn-bg)}
+.chip.bad{color:var(--bad);background:var(--bad-bg)} .chip.info{color:var(--navy);background:var(--info-bg)}
+.rhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}
+.rhead .pct{font-family:var(--mono);font-size:14px;color:var(--muted)}
+.strip{position:relative;display:flex;height:16px;border-radius:3px;overflow:hidden;border:1px solid var(--rule);margin:2px 0 14px}
+.strip i{display:block;height:100%}
+.strip .p{position:absolute;top:-3px;width:3px;height:20px;background:var(--ink);transform:translateX(-1.5px);border-radius:1px}
+.ticks{position:relative;height:14px;margin:-12px 0 8px;font-size:11px;color:var(--muted);font-family:var(--mono)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+#rtext{margin:0;font-size:14px}
+#rtext2{margin:6px 0 0;font-size:13px;color:var(--muted)}
+/* sliders */
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:10px;align-items:baseline}
+.sl label{font-size:14px}
+.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:4px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.sep{border:0;border-top:1px solid var(--rule);margin:8px 0}
+/* numbers */
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}
+dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px;font-variant-numeric:tabular-nums}
+dl.nums dd.bad{color:var(--flood);font-weight:600} dl.nums dd.good{color:var(--ok);font-weight:600}
+.tag{font-family:var(--sans);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border:1px solid var(--rule);border-radius:3px;padding:0 4px;margin-left:6px;white-space:nowrap}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+/* plots */
+.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.charts .wide{grid-column:1/-1}
+@media (max-width:1100px){.charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}}
+.charts h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:4px 8px 2px}
+.charts svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+#notes ul{margin:6px 0 0;padding-left:20px} #notes li{margin:3px 0}
+#notes p{margin:0 0 6px}
+.warnbox{border-left:4px solid var(--gold);padding-left:12px}
+/* svg classes */
+.wallfill{fill:var(--cell)} .wall{fill:none;stroke:var(--steel);stroke-width:2.5}
+.equip{fill:var(--cell);stroke:var(--steel);stroke-width:2} .pipeln{stroke:var(--steel);stroke-width:2.4;fill:none}
+.pipe{fill:var(--cell);stroke:var(--steel);stroke-width:2}
+.screen{stroke:var(--steel);stroke-width:3;fill:none} .screenh{stroke:var(--cell);stroke-width:3.2;stroke-dasharray:5 5;fill:none}
+.dist{stroke:var(--steel);stroke-width:3;fill:none} .dist-h{fill:var(--steel)}
+.gdot{fill:var(--gas)} .flash{fill:none;stroke:var(--gas);stroke-width:1.5}
+.lbl{font-size:12px;fill:var(--ink)} .lbl.sm{font-size:11px;fill:var(--muted)} .lbl.b{font-weight:600}
+.lead{stroke:var(--muted);stroke-width:1;fill:none}
+.dim{stroke:var(--navy);stroke-width:1.4;fill:none} .dimt{font-size:12px;font-weight:600;fill:var(--navy)}
+.dim.used{stroke:var(--used)} .dim.unused{stroke:var(--load)} .dimt.used{fill:var(--used)} .dimt.unused{fill:var(--load)}
+.bpline{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:5 4;fill:none}
+.arrow{stroke:var(--steel);stroke-width:2;fill:none} .arrowhead{fill:var(--steel)}
+.gauge{fill:var(--cell);stroke:var(--steel);stroke-width:1.6} .gbar{fill:var(--load)} .gtxt{font-family:var(--mono);font-size:12.5px;fill:var(--ink)}
+.lamp{stroke:var(--steel);stroke-width:1.5}
+.axis{stroke:var(--muted);stroke-width:1;fill:none} .gridl{stroke:var(--grid);stroke-width:1;fill:none}
+.ct{font-size:10.5px;fill:var(--muted)} .ct.b{fill:var(--ink)} .cl{font-size:11.5px;fill:var(--ink)} .cv{font-size:11.5px;font-weight:600;fill:var(--ink)}
+.curve1{stroke:var(--navy);stroke-width:2.4;fill:none;stroke-linejoin:round} .ghost{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4;fill:none}
+.ideal{stroke:var(--gold);stroke-width:1.6;stroke-dasharray:2 4;fill:none}
+.aused{fill:var(--used-bg)} .aunused{fill:var(--unused-bg)}
+.ref{stroke:var(--muted);stroke-width:1;stroke-dasharray:5 4;fill:none}
+.cursor{stroke:var(--ink);stroke-width:1.4;fill:none} .cdot{fill:var(--ink)} .bdot{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+.zonefill{fill:var(--unused-bg)}
+.regseg{fill:none}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+@media (max-width:900px){#col{max-height:68vh}}
+.seg.sm button{padding:5px 11px;font-size:13px}
+.ptime{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-top:6px}
+.ptime output{font-family:var(--mono);font-size:13.5px;min-width:7ch;text-align:right}
+.ptime input{width:100%;accent-color:var(--navy)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
+.row2{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+@media (max-width:620px){
+  #col .lbl{font-size:19px} #col .lbl.sm{font-size:16px} #col .zsub{display:none} #col .dimt{font-size:18px} #col .gtxt{font-size:15px}
+  .legend{font-size:12px}
+}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">CHE 316 · Module 7 · Adsorption</div>
+    <h1>Fixed-Bed Adsorber Explorer</h1>
+    <p>Run a bed of activated carbon and watch the mass-transfer zone travel down it. Change the gas flow, the bed length, the inlet concentration and the carbon capacity, and see how the break point, the capacity used and the unused bed respond. It opens on the numbers of Example 7.3.</p>
+  </header>
+
+  <div class="bar" role="group" aria-label="Playback">
+    <button type="button" class="btn" id="b-play" aria-pressed="true">Pause</button>
+    <button type="button" class="btn" id="b-restart">Restart the run</button>
+    <div class="seg sm" role="group" aria-label="Speed">
+      <button type="button" data-sp="0.5" aria-pressed="false">0.5×</button>
+      <button type="button" data-sp="1" aria-pressed="true">1×</button>
+      <button type="button" data-sp="2" aria-pressed="false">2×</button>
+      <button type="button" data-sp="4" aria-pressed="false">4×</button>
+    </div>
+    <button type="button" class="btn" id="b-tb">Go to the break point</button>
+    <button type="button" class="btn" id="b-tt">Go to the stoichiometric time</button>
+    <label class="chk"><input type="checkbox" id="c-lbl" checked> Show labels</label>
+  </div>
+
+  <div class="app">
+    <section class="stage sticky" aria-label="Adsorber schematic">
+      <svg id="col" viewBox="0 0 660 740" role="img" aria-labelledby="coltitle">
+        <title id="coltitle">Animated schematic of a fixed bed of activated carbon with gas flowing downward</title>
+        <defs>
+          <pattern id="granules" width="13" height="13" patternUnits="userSpaceOnUse">
+            <circle cx="3.5" cy="3.5" r="2.9" fill="var(--carbon)" stroke="var(--carbon-edge)" stroke-width=".9"/>
+            <circle cx="10" cy="9.8" r="3.1" fill="var(--carbon)" stroke="var(--carbon-edge)" stroke-width=".9"/>
+            <circle cx="10.6" cy="2.2" r="1.7" fill="var(--carbon)" stroke="var(--carbon-edge)" stroke-width=".8"/>
+            <circle cx="2.6" cy="10.8" r="1.8" fill="var(--carbon)" stroke="var(--carbon-edge)" stroke-width=".8"/>
+          </pattern>
+          <linearGradient id="loadg" x1="0" y1="0" x2="0" y2="1"></linearGradient>
+          <clipPath id="bedclip"><rect id="bedclipr" x="0" y="0" width="10" height="10"/></clipPath>
+          <marker id="ah" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0 L8 4 L0 8z" class="arrowhead"/></marker>
+        </defs>
+        <g id="s-static"></g>
+        <g id="s-bed"></g>
+        <g id="s-dots"></g>
+        <g id="s-over"></g>
+        <g id="s-labels"></g>
+      </svg>
+      <div class="legend" aria-label="Legend">
+        <span><svg viewBox="0 0 34 16" aria-hidden="true"><circle cx="9" cy="8" r="3" fill="var(--gas)"/><path d="M22 3 V13 M18.5 9.5 L22 13.5 L25.5 9.5" fill="none" stroke="var(--gas)" stroke-width="1.6"/></svg>Alcohol vapour in the gas, flowing down</span>
+        <span><svg viewBox="0 0 34 16" aria-hidden="true"><circle cx="11" cy="8" r="3" fill="none" stroke="var(--gas)" stroke-width="1.4"/><circle cx="11" cy="8" r="6" fill="none" stroke="var(--gas)" stroke-width="1" opacity=".5"/></svg>Molecule sticks to the carbon</span>
+        <span><svg viewBox="0 0 34 16" aria-hidden="true"><rect x="2" y="3" width="13" height="10" fill="var(--carbon)"/><rect x="19" y="3" width="13" height="10" fill="var(--carbon)"/><rect x="19" y="3" width="13" height="10" fill="var(--load)" opacity=".7"/></svg>Fresh carbon (grey), loaded carbon (orange)</span>
+      </div>
+      <p class="cap" id="colcap"></p>
+    </section>
+
+    <div class="panel">
+      <section class="group" id="regime" aria-label="State of the bed">
+        <h2>State of the bed</h2>
+        <div class="rhead"><span class="chip ok" id="rchip" aria-live="polite">Clean effluent</span><span class="pct" id="rpct"></span></div>
+        <div class="strip" id="rstrip" aria-hidden="true"></div>
+        <div class="ticks" id="rticks" aria-hidden="true"></div>
+        <p id="rtext"></p>
+        <div class="rhead" style="margin-top:10px"><span class="chip info" id="dchip">Design check</span></div>
+        <p id="rtext2"></p>
+      </section>
+
+      <section class="group" id="ctrl" aria-label="Inputs">
+        <h2>Inputs</h2>
+        <div class="presets" id="presets"></div>
+        <div id="sliders"></div>
+        <div class="row2"><label class="chk"><input type="checkbox" id="c-ideal"> Ideal sharp front (no mass-transfer resistance)</label></div>
+      </section>
+
+      <section class="group" aria-label="Time on stream">
+        <h2>Time on stream</h2>
+        <div class="ptime"><span>t</span><input type="range" id="sl-time" min="0" max="1000" step="1" value="0" aria-label="Time on stream"><output id="o-time">0.00 h</output></div>
+      </section>
+
+      <section class="group" aria-label="Live numbers">
+        <h2>Live numbers</h2>
+        <dl class="nums" id="nums"></dl>
+      </section>
+    </div>
+  </div>
+
+  <div class="charts">
+    <section class="stage wide"><h2>Breakthrough curve at the bed outlet</h2><svg id="ch-bt" viewBox="0 0 1000 340" role="img" aria-label="Outlet concentration over feed concentration against time"></svg></section>
+    <section class="stage"><h2>Concentration along the bed now</h2><svg id="ch-prof" viewBox="0 0 360 320" role="img" aria-label="Gas concentration against distance down the bed"></svg></section>
+    <section class="stage"><h2>Capacity used at the break point</h2><svg id="ch-util" viewBox="0 0 360 320" role="img" aria-label="Fraction of capacity used against bed length"></svg></section>
+    <section class="stage"><h2>Bed length for a longer run</h2><svg id="ch-new" viewBox="0 0 360 320" role="img" aria-label="Total bed length against break point time"></svg></section>
+  </div>
+
+  <section class="group warnbox" id="notes">
+    <h2>What is calculated and what is illustrative</h2>
+    <p><strong>From your Module 7 notes and Example 7.3.</strong> The measured breakthrough data of Example 7.3 (alcohol vapour in air on a 4 cm diameter carbon bed, 79.2 g of carbon, 754 cm³/s at 0.00115 g/cm³, 600 ppm by mass); the break point read at the chosen c/c<sub>0</sub>; the areas t<sub>u</sub> and t<sub>t</sub> by the trapezoid rule; the used bed H<sub>B</sub> = (t<sub>u</sub>/t<sub>t</sub>) H<sub>T</sub> and the unused bed H<sub>UNB</sub> = H<sub>T</sub> − H<sub>B</sub> (written LUB on the slides, with t<sub>t</sub> written t<sub>s</sub> and H<sub>T</sub> written L<sub>c</sub>); the saturation loading q<sub>sat</sub> = ṁ t<sub>t</sub> / M from the mass balance; and the longer bed of Example 7.3(b), H<sub>T</sub>′ = H<sub>B</sub> t<sub>b</sub>′/t<sub>b</sub> + H<sub>UNB</sub>.</p>
+    <p><strong>Illustrative, not a validated column model.</strong> The animation and the colouring of the carbon are drawn to show the trends.</p>
+    <ul>
+      <li>Curve shape: the measured Example 7.3 curve is kept as the shape of the front and is stretched or squeezed with the zone width. The front is assumed to keep that shape as it moves (a constant pattern, as for a favourable isotherm). The same shape is used for the concentration along the bed.</li>
+      <li>Zone width: H<sub>UNB</sub> is 4.17 cm at the example flow. The explorer lets it grow in proportion to the gas flow and to the square of the particle size, which is the trend of the notes (slower mass transfer at a higher velocity and in larger particles). It is an assumed trend, not a correlation, and it does not depend on the bed length or on the inlet concentration.</li>
+      <li>Capacity: q<sub>sat</sub> is an input here. In a real bed it is fixed by the isotherm at the feed concentration, so a higher inlet concentration would also raise q<sub>sat</sub>. The explorer keeps the two apart so that each effect can be seen alone.</li>
+      <li>Bed: the diameter stays at 4 cm and the bulk density at 0.45 g/cm³, so changing the flow changes the gas velocity and changing the length changes the mass of carbon. The bed is drawn at a fixed height whatever its length.</li>
+      <li>Pressure drop is shown relative to the example and scales as velocity over particle size squared, the viscous term of the Ergun equation. Treat it as a guide to the trade-off.</li>
+      <li>Very short beds: below about one zone length the bed breaks through as soon as the gas starts. The break point is then zero and the used fraction is not defined.</li>
+    </ul>
+    <p style="margin-top:8px;color:var(--muted);font-size:13px">Sources: CHE 316 Module 7 notes and slides, Example 7.3 breakthrough data.</p>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* Fixed-bed adsorber model, anchored on the Example 7.3 breakthrough data (alcohol vapour in air on activated carbon).
+   Constant-pattern front: the outlet curve c/c0 = P(u) with u = (t - tt)/tt * L/H, and the same P gives the
+   concentration along the bed, c/c0 = P((zc - z)/H), where zc = (t/tt) L is the position of the front's centre. */
+const Core = (() => {
+  const T = [0, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.2, 6.5, 6.8];                                   // h
+  const Y = [0, 0, 0.002, 0.03, 0.155, 0.396, 0.658, 0.903, 0.933, 0.975, 0.993];            // c/c0
+  const EX = { Q: 754, rho: 0.00115, ppm: 600, D: 4, L: 14, M: 79.2, cb: 0.01, tNew: 6 };      // cm3/s, g/cm3, mass ppm, cm, cm, g
+  EX.A = Math.PI * EX.D * EX.D / 4;
+  EX.rhob = EX.M / (EX.A * EX.L);                                                              // 0.450 g/cm3
+  EX.air = EX.Q * 3600 * EX.rho;                                                               // g/h
+  EX.mdot = EX.air * EX.ppm * 1e-6;                                                            // g/h of alcohol
+
+  /* worked solution: trapezoids, linear interpolation for the break point */
+  let k = 1; while (Y[k] < EX.cb) k++;
+  const tb0 = T[k - 1] + (EX.cb - Y[k - 1]) / (Y[k] - Y[k - 1]) * (T[k] - T[k - 1]);
+  let tt0 = 0, tu0 = 0;
+  for (let i = 0; i < T.length - 1; i++) { const a = 0.5 * (2 - Y[i] - Y[i + 1]) * (T[i + 1] - T[i]); tt0 += a; if (i < k - 1) tu0 += a; }
+  tu0 += 0.5 * (2 - Y[k - 1] - EX.cb) * (tb0 - T[k - 1]);
+  const H0 = EX.L * (1 - tu0 / tt0);                                                           // 4.17 cm, H_UNB of the example
+  const QSAT0 = EX.mdot * tt0 / EX.M;                                                          // 0.1228 g/g
+  EX.tb0 = tb0; EX.tt0 = tt0; EX.tu0 = tu0; EX.H0 = H0; EX.qsat0 = QSAT0;
+
+  /* the measured curve in bed-length units */
+  const U = T.map(t => (t - tt0) / tt0 * EX.L / H0);
+  const kTail = Math.log(0.025 / 0.007) / (U[10] - U[9]);
+  function P(u) {
+    if (u <= U[0]) return 0;
+    if (u >= U[10]) return 1 - 0.007 * Math.exp(-kTail * (u - U[10]));
+    let i = 1; while (u > U[i]) i++;
+    return Y[i - 1] + (Y[i] - Y[i - 1]) * (u - U[i - 1]) / (U[i] - U[i - 1]);
+  }
+  function Pinv(y) {
+    if (y >= Y[10]) return U[10] - Math.log((1 - y) / 0.007) / kTail;
+    let i = 1; while (Y[i] < y) i++;
+    return U[i - 1] + (y - Y[i - 1]) / (Y[i] - Y[i - 1]) * (U[i] - U[i - 1]);
+  }
+
+  const DEF = { Q: 754, L: 14, ppm: 600, qsat: QSAT0, dp: 1, cb: 0.01, tNew: 6, ideal: false };
+
+  function model(p, N = 6000) {
+    const air = p.Q * 3600 * EX.rho, mdot = air * p.ppm * 1e-6, M = EX.rhob * EX.A * p.L, vel = p.Q / EX.A;
+    const tt = p.qsat * M / mdot;
+    const H = p.ideal ? 0.08 : H0 * (p.Q / EX.Q) * p.dp * p.dp;                                // assumed trend, see the notes on the page
+    const c = t => P((t - tt) / tt * p.L / H);
+    const tEnd = tt * (1 + Pinv(0.99999) * H / p.L);
+    const dt = tEnd / N, A = new Float64Array(N + 1);
+    for (let i = 1; i <= N; i++) A[i] = A[i - 1] + 0.5 * ((1 - c((i - 1) * dt)) + (1 - c(i * dt))) * dt;
+    const area = t => { const x = Math.min(Math.max(t, 0), tEnd) / dt, i = Math.min(Math.floor(x), N - 1); return A[i] + (A[i + 1] - A[i]) * (x - i); };
+    const tCut = Math.min(tEnd, tt * (1 + U[10] * H / p.L));   // the measured curve ends at c/c0 = 0.993; the worked solution integrates to there
+    const ttc = area(tCut);
+    const tb = Math.max(0, tt * (1 + Pinv(p.cb) * H / p.L));
+    const tu = area(tb), frac = tu / ttc, HB = p.L * frac, HUNB = p.L - HB;
+    const t95 = tt * (1 + Pinv(0.95) * H / p.L), t05 = tt * (1 + Pinv(0.05) * H / p.L);
+    const HBn = tb > 0 ? HB * p.tNew / tb : NaN, HTn = HBn + HUNB;
+    return { p, air, mdot, M, vel, tt, ttc, H, c, tEnd, tb, tu, frac, HB, HUNB, t95, t05, area,
+      held: mdot * ttc, qsatc: mdot * ttc / M, HBn, HTn, utilN: HBn / HTn,
+      dpRel: (p.Q / EX.Q) / (p.dp * p.dp), zhalf: H * Pinv(0.99) };
+  }
+
+  /* concentration along the bed at time t (hours), z in cm from the inlet */
+  function bedProfile(m, t, z) {
+    const zc = t / m.tt * m.p.L, H = m.H;
+    const s = P((zc - z) / H) + (1 - P(zc / H)) * Math.exp(-z / (0.15 * H));
+    return Math.min(1, s);
+  }
+  return { T, Y, EX, DEF, P, Pinv, model, bedProfile, H0 };
+})();
+
+
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const fx = (n, d) => (isFinite(n) ? n.toFixed(d) : '—');
+const rnd = (a, b) => a + Math.random() * (b - a);
+const { EX, DEF, P, Pinv, model, bedProfile } = Core;
+const isNarrow = () => window.innerWidth < 620;
+const sv = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+/* ---------- state ---------- */
+const S = { ...DEF, t: 0, play: true, speed: 1, labels: true, hold: 0 };
+const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reduce) S.play = false;
+let M = null, tRun = 1;
+const RUN_SECONDS = 28;
+
+function recompute() {
+  M = model(S);
+  tRun = Math.max(0.5, Math.min(M.tEnd, Math.max(1.2 * M.tt, 1.06 * M.t95)));
+  S.t = Math.min(S.t, tRun);
+}
+
+/* ---------- geometry of the schematic ---------- */
+const G = { cx: 300, x0: 210, x1: 390, yTop: 150, yBot: 600, bed0: 225, bed1: 565 };
+G.bedH = G.bed1 - G.bed0;
+const yOf = z => G.bed0 + z / S.L * G.bedH;
+
+/* ---------- static drawing ---------- */
+function buildStatic() {
+  const g = $('#s-static'); g.innerHTML = '';
+  const { cx, x0, x1 } = G;
+  sv('rect', { x: cx - 8, y: 18, width: 16, height: 70, class: 'pipe' }, g);
+  sv('path', { d: `M${x0},${G.yTop} A90,55 0 0 1 ${x1},${G.yTop} V${G.yBot} A90,45 0 0 1 ${x0},${G.yBot} Z`, class: 'equip' }, g);
+  sv('rect', { x: cx - 8, y: 640, width: 16, height: 98, class: 'pipe' }, g);
+  sv('path', { d: `M${cx},22 V86`, class: 'arrow', 'marker-end': 'url(#ah)', opacity: 0 }, g);
+  // distributor
+  sv('path', { d: `M${x0 + 24},192 H${x1 - 24}`, class: 'dist' }, g);
+  for (let x = x0 + 34; x <= x1 - 30; x += 22) sv('path', { d: `M${x},192 v9`, class: 'dist' }, g);
+  // bed: base, granules, load overlay
+  sv('rect', { x: x0 + 1.5, y: G.bed0, width: x1 - x0 - 3, height: G.bedH, fill: 'var(--cell)' }, g);
+  sv('rect', { x: x0 + 1.5, y: G.bed0, width: x1 - x0 - 3, height: G.bedH, fill: 'url(#granules)' }, g);
+  sv('rect', { x: x0 + 1.5, y: G.bed0, width: x1 - x0 - 3, height: G.bedH, fill: 'url(#loadg)', id: 'loadrect' }, g);
+  // wall lines over the bed edges
+  sv('path', { d: `M${x0},${G.yTop} V${G.yBot} M${x1},${G.yTop} V${G.yBot}`, class: 'wall' }, g);
+  // support screen
+  sv('path', { d: `M${x0},${G.bed1 + 3} H${x1}`, class: 'screen' }, g);
+  sv('path', { d: `M${x0 + 4},${G.bed1 + 3} H${x1 - 4}`, class: 'screenh' }, g);
+  // gradient stops
+  const lg = $('#loadg'); lg.innerHTML = '';
+  for (let i = 0; i <= 64; i++) sv('stop', { offset: (i / 64).toFixed(4), style: 'stop-color:var(--load);stop-opacity:0' }, lg);
+  // gauge + lamp at the outlet
+  const gg = sv('g', { id: 'gauge' }, g);
+  sv('rect', { x: 338, y: 655, width: 292, height: 70, rx: 5, class: 'gauge' }, gg);
+  sv('text', { x: 350, y: 676, class: 'lbl b', id: 'gtitle' }, gg).textContent = isNarrow() ? 'Product gas' : 'Product gas leaving the bed';
+  sv('rect', { x: 350, y: 686, width: 200, height: 10, fill: 'var(--chip)', stroke: 'var(--rule)' }, gg);
+  sv('rect', { x: 350, y: 686, width: 0, height: 10, class: 'gbar', id: 'gbar' }, gg);
+  sv('path', { d: 'M' + (350 + 200 * EX.cb) + ',683 v16', stroke: 'var(--ink)', 'stroke-width': 1.4, id: 'gcb' }, gg);
+  sv('text', { x: 350, y: 716, class: 'gtxt', id: 'gtxt' }, gg);
+  sv('circle', { cx: 598, cy: 691, r: 11, class: 'lamp', id: 'lamp', fill: 'var(--ok)' }, gg);
+  sv('path', { d: `M${cx},640 V655 M${cx},655 H338`, class: 'lead', opacity: 0 }, gg);
+  sv('path', { d: `M${cx + 8},690 H338`, class: 'lead' }, gg);
+}
+
+function buildLabels() {
+  const g = $('#s-labels'); g.innerHTML = '';
+  if (!S.labels) return;
+  const T = (x, y, txt, cls, anchor) => { const e = sv('text', { x, y, class: cls || 'lbl' }, g); if (anchor) e.setAttribute('text-anchor', anchor); e.textContent = txt; return e; };
+  const Ld = (x1, y1, x2, y2) => sv('path', { d: `M${x1},${y1} L${x2},${y2}`, class: 'lead' }, g);
+  const nw = isNarrow();
+  T(326, 40, nw ? 'Feed gas' : 'Feed: air with alcohol vapour');
+  T(326, nw ? 60 : 56, nw ? `${S.ppm} ppm, ${S.Q} cm³/s` : `${S.ppm} ppm by mass at ${S.Q} cm³/s`, 'lbl sm');
+  Ld(310, 44, 322, 44);
+  T(420, 196, 'Gas distributor'); Ld(380, 193, 416, 193);
+  T(420, 594, 'Support screen'); Ld(392, 569, 416, 590);
+  if (!nw) T(420, 630, 'Gas flows downward through the bed', 'lbl sm');
+    T(420, 150, 'Vessel', 'lbl'); Ld(392, 160, 416, 147);
+}
+
+/* ---------- dots ---------- */
+const POOL = 320, FL = 60;
+const dots = [], flashes = [];
+function buildDots() {
+  const g = $('#s-dots'); g.innerHTML = '';
+  dots.length = 0; flashes.length = 0;
+  for (let i = 0; i < POOL; i++) { const e = sv('circle', { r: 2.7, class: 'gdot', cx: 0, cy: -20 }, g); e.style.display = 'none'; dots.push({ e, alive: false, x: 0, y: 0, tx: 0, j: 0, s: 1 }); }
+  for (let i = 0; i < FL; i++) { const e = sv('circle', { r: 3, class: 'flash', cx: 0, cy: -20 }, g); e.style.display = 'none'; flashes.push({ e, life: 0 }); }
+}
+let acc = 0;
+function spawn() {
+  const d = dots.find(q => !q.alive); if (!d) return;
+  d.alive = true; d.y = 24 + rnd(0, 6); d.tx = rnd(G.x0 + 8, G.x1 - 8); d.j = rnd(-4.5, 4.5); d.s = 1; d.e.style.display = '';
+}
+function flash(x, y) {
+  const f = flashes.find(q => q.life <= 0); if (!f) return;
+  f.life = 1; f.x = x; f.y = y; f.e.style.display = '';
+}
+const vPx = () => 72 * Math.pow(S.Q / EX.Q, 0.8);
+function stepDots(dt) {
+  const v = vPx(), dens = 0.0011 * Math.pow(S.ppm / 600, 0.7);
+  acc += dens * (G.x1 - G.x0) * v * dt;
+  while (acc >= 1) { acc -= 1; spawn(); }
+  for (const d of dots) {
+    if (!d.alive) continue;
+    const y0 = d.y; d.y += v * dt;
+    if (d.y > G.bed0 && y0 < G.bed1) {
+      const z0 = (Math.max(y0, G.bed0) - G.bed0) / G.bedH * S.L, z1 = (Math.min(d.y, G.bed1) - G.bed0) / G.bedH * S.L;
+      const s1 = bedProfile(M, S.t, z1);
+      if (s1 < d.s && Math.random() > s1 / Math.max(d.s, 1e-6)) { flash(xOf(d), d.y); d.alive = false; d.e.style.display = 'none'; continue; }
+      d.s = s1;
+    }
+    if (d.y > 742) { d.alive = false; d.e.style.display = 'none'; continue; }
+    d.e.setAttribute('cx', xOf(d).toFixed(1)); d.e.setAttribute('cy', d.y.toFixed(1));
+  }
+  for (const f of flashes) {
+    if (f.life <= 0) continue;
+    f.life -= dt * 2.4;
+    if (f.life <= 0) { f.e.style.display = 'none'; continue; }
+    f.e.setAttribute('cx', f.x.toFixed(1)); f.e.setAttribute('cy', f.y.toFixed(1));
+    f.e.setAttribute('r', (3 + (1 - f.life) * 9).toFixed(1)); f.e.setAttribute('opacity', f.life.toFixed(2));
+  }
+}
+function xOf(d) {
+  const sp = ss(150, 190, d.y) * (1 - ss(585, 630, d.y));
+  return G.cx + d.j * (1 - sp) + (d.tx - G.cx) * sp;
+}
+
+/* ---------- the bed, zone labels, brackets, gauge (per frame) ---------- */
+let zl = null;
+function buildOverlay() {
+  const g = $('#s-over'); g.innerHTML = '';
+  zl = {};
+  zl.bpline = sv('path', { class: 'bpline' }, g);
+  zl.bHB = sv('path', { class: 'dim used' }, g); zl.bUN = sv('path', { class: 'dim unused' }, g);
+  zl.tHB = sv('text', { class: 'dimt used', 'text-anchor': 'end' }, g); zl.tUN = sv('text', { class: 'dimt unused', 'text-anchor': 'end' }, g);
+  zl.tHT = sv('text', { class: 'dimt', 'text-anchor': 'middle' }, g); zl.bHT = sv('path', { class: 'dim' }, g);
+  zl.mtz = sv('path', { class: 'dim' }, g); zl.mtz.style.stroke = 'var(--load)'; zl.mtz.style.strokeWidth = '2.4';
+  zl.lab = ['Saturated carbon', 'Mass-transfer zone', 'Fresh carbon'].map(t => { const e = sv('text', { class: 'lbl b', x: 412 }, g); e.textContent = t; return e; });
+  zl.sub = ['Loaded to the feed concentration', 'Adsorption happens here', 'Not yet reached'].map(t => { const e = sv('text', { class: 'lbl sm zsub', x: 412 }, g); e.textContent = t; return e; });
+  zl.leads = [0, 1, 2].map(() => sv('path', { class: 'lead' }, g));
+  zl.bedlab = sv('text', { class: 'lbl b', x: 412, y: G.bed0 - 4 }, g);
+}
+const COLS = ['var(--used)', 'var(--load)', 'var(--muted)'];
+function updateBed() {
+  const t = S.t, L = S.L, H = M.H, zc = t / M.tt * L, sig = 1;
+  // gradient stops
+  const stops = $('#loadg').children;
+  for (let i = 0; i <= 64; i++) { const z = i / 64 * L; stops[i].style.stopOpacity = (0.80 * bedProfile(M, t, z)).toFixed(3); }
+  $('#loadrect').setAttribute('fill', 'url(#loadg)');
+  // zone edges: where the front is 95% and 5%
+  const zHi = zc - Pinv(0.95) * H, zLo = zc - Pinv(0.05) * H;
+  const a = clamp(zHi, 0, L), b = clamp(zLo, 0, L);
+  const regs = [[0, a], [a, b], [b, L]];
+  const show = S.labels;
+  let lastY = -99;
+  regs.forEach((r, i) => {
+    const len = r[1] - r[0], ymid = yOf((r[0] + r[1]) / 2);
+    const ok = show && len / L * G.bedH > 16;
+    zl.lab[i].style.display = zl.sub[i].style.display = zl.leads[i].style.display = ok ? '' : 'none';
+    if (!ok) return;
+    let y = Math.max(ymid, lastY + 38, G.bed0 + 38); lastY = y;
+    y = Math.min(y, G.bed1 - 22);
+    zl.lab[i].setAttribute('y', (y - 2).toFixed(1)); zl.sub[i].setAttribute('y', (y + 12).toFixed(1));
+    zl.lab[i].setAttribute('fill', COLS[i]);
+    zl.leads[i].setAttribute('d', `M${G.x1 + 2},${yOf((r[0] + r[1]) / 2).toFixed(1)} L408,${(y - 4).toFixed(1)}`);
+  });
+  zl.mtz.setAttribute('d', b - a > 0.05 ? `M${G.x1 + 7},${yOf(a).toFixed(1)} V${yOf(b).toFixed(1)}` : '');
+  zl.bedlab.textContent = show ? (isNarrow() ? `Carbon bed, ${fx(S.L, 1)} cm` : `Packed bed of activated carbon, ${fx(S.L, 1)} cm`) : '';
+}
+function updateBrackets() {
+  const show = S.labels && M.tb > 0 && isFinite(M.HB);
+  const L = S.L, yb = yOf(M.HB), x = 186;
+  const disp = show ? '' : 'none';
+  [zl.bpline, zl.bHB, zl.bUN, zl.tHB, zl.tUN, zl.tHT, zl.bHT].forEach(e => e.style.display = disp);
+  if (!show) return;
+  zl.bpline.setAttribute('d', `M${G.x0 - 14},${yb.toFixed(1)} H${G.x1 + 4}`);
+  zl.bHB.setAttribute('d', `M${x - 4},${G.bed0} H${x + 4} M${x},${G.bed0} V${(yb - 1).toFixed(1)} M${x - 4},${(yb - 1).toFixed(1)} H${x + 4}`);
+  zl.bUN.setAttribute('d', `M${x - 4},${(yb + 1).toFixed(1)} H${x + 4} M${x},${(yb + 1).toFixed(1)} V${G.bed1} M${x - 4},${G.bed1} H${x + 4}`);
+  zl.tHB.setAttribute('x', x - 8); zl.tHB.setAttribute('y', ((G.bed0 + yb) / 2 - 2).toFixed(1));
+  zl.tUN.setAttribute('x', x - 8); zl.tUN.setAttribute('y', ((yb + G.bed1) / 2 - 2).toFixed(1));
+  const nw = isNarrow(), eq = nw ? ' ' : ' = ';
+  zl.tHB.innerHTML = `H<tspan font-size="${nw ? 13 : 9}" dy="3">B</tspan><tspan dy="-3">${eq}${fx(M.HB, 1)} cm</tspan>`;
+  zl.tUN.innerHTML = `H<tspan font-size="${nw ? 13 : 9}" dy="3">UNB</tspan><tspan dy="-3">${eq}${fx(M.HUNB, 1)} cm</tspan>`;
+  const hy = (G.bed0 + G.bed1) / 2;
+  zl.bHT.setAttribute('d', `M36,${G.bed0} H44 M40,${G.bed0} V${G.bed1} M36,${G.bed1} H44`);
+  zl.tHT.setAttribute('transform', `translate(28,${hy}) rotate(-90)`); zl.tHT.setAttribute('x', 0); zl.tHT.setAttribute('y', 0);
+  zl.tHT.innerHTML = `H<tspan font-size="${nw ? 13 : 9}" dy="3">T</tspan><tspan dy="-3">${eq}${fx(L, 1)} cm</tspan>`;
+}
+function updateGauge() {
+  const c = M.c(S.t);
+  $('#gbar').setAttribute('width', (200 * clamp(c, 0, 1)).toFixed(1));
+  $('#gtxt').textContent = `c/c₀ = ${c < 0.001 ? c.toExponential(1).replace('e-', '×10⁻').replace('+', '') : fx(c, 3)}   (${fx(c * S.ppm, c * S.ppm < 10 ? 1 : 0)} ppm)`;
+  const cls = c < S.cb * 0.999 ? 'var(--ok)' : c < 0.95 ? 'var(--warn)' : 'var(--bad)';
+  $('#lamp').setAttribute('fill', cls);
+}
+
+/* ---------- regime ---------- */
+let wrapMark = null;
+function regimeNow() { const c = M.c(S.t); return c < S.cb * 0.999 ? 0 : c < 0.95 ? 1 : 2; }
+const RN = ['Clean effluent', 'Breaking through', 'Bed exhausted'], RC = ['ok', 'warn', 'bad'];
+function buildStrip() {
+  const strip = $('#rstrip'); strip.innerHTML = '';
+  if (!wrapMark) {
+    const w = document.createElement('div'); w.style.position = 'relative'; strip.parentNode.insertBefore(w, strip); w.appendChild(strip);
+    wrapMark = document.createElement('div'); wrapMark.className = 'p'; wrapMark.style.cssText = 'position:absolute;top:-3px;width:3px;height:20px;background:var(--ink);transform:translateX(-1.5px);border-radius:1px;pointer-events:none'; w.appendChild(wrapMark);
+  }
+  const tb = Math.min(M.tb, tRun), t95 = Math.min(M.t95, tRun);
+  const segs = [[0, tb, 'var(--ok-bg)'], [tb, t95, 'var(--warn-bg)'], [t95, tRun, 'var(--bad-bg)']];
+  strip.innerHTML = segs.map(s => `<i style="width:${((s[1] - s[0]) / tRun * 100).toFixed(2)}%;background:${s[2]}"></i>`).join('');
+  const tk = $('#rticks'); const items = [[0, '0'], [tb, `t<sub>b</sub> ${fx(M.tb, 2)}`], [M.tt, `t<sub>t</sub> ${fx(M.ttc, 2)}`], [t95, '95%']];
+  let last = -1, out = '';
+  items.forEach(it => { const x = it[0] / tRun; if (x > 1.02 || x - last < 0.17) return; last = x; out += `<span style="left:${(Math.min(x, 0.96) * 100).toFixed(1)}%">${it[1]}</span>`; });
+  tk.innerHTML = out;
+}
+function updateRegime() {
+  const r = regimeNow(), c = M.c(S.t);
+  const ch = $('#rchip'); ch.textContent = RN[r]; ch.className = 'chip ' + RC[r];
+  $('#rpct').textContent = `t = ${fx(S.t, 2)} h,  c/c₀ = ${fx(c, 3)}`;
+  wrapMark.style.left = (clamp(S.t / tRun, 0, 1) * 100).toFixed(2) + '%';
+  $('#rtext').textContent = [
+    'The carbon ahead of the front is still fresh, so the gas leaving the bed is clean. The alcohol is being taken up inside the mass-transfer zone as it moves down.',
+    `The front of the zone has reached the outlet. The break point is c/c₀ = ${fx(S.cb, 3)}, and the bed should come off stream about now. The carbon above the front is full, and the carbon below it is not.`,
+    'The whole bed is loaded to the feed concentration. The gas leaving is the gas entering and nothing is removed.'][r];
+}
+function updateDesign() {
+  const ch = $('#dchip'), tx = $('#rtext2');
+  if (S.ideal) { ch.textContent = 'Ideal sharp front'; ch.className = 'chip info'; tx.innerHTML = 'With no mass-transfer resistance the front stays sharp. Every bit of carbon is used at the break point, so t<sub>b</sub> = t<sub>t</sub> and the unused bed is zero. Real beds always fall short of this.'; return; }
+  if (!(M.tb > 0)) { ch.textContent = 'Early breakthrough'; ch.className = 'chip bad'; tx.innerHTML = `The mass-transfer zone (about ${fx(M.H * 2 * 0.9, 0)} cm wide) is longer than the bed, so gas leaks through from the start. Lengthen the bed, slow the gas, or use smaller particles.`; return; }
+  const early = M.frac < 0.5, pct = fx(M.frac * 100, 0);
+  ch.textContent = early ? `Early breakthrough: ${pct}% used` : `Break point at ${pct}% of the capacity`;
+  ch.className = 'chip ' + (early ? 'bad' : M.frac < 0.7 ? 'warn' : 'ok');
+  tx.innerHTML = early
+    ? `The zone takes up most of the bed (H<sub>UNB</sub> = ${fx(M.HUNB, 1)} cm of ${fx(S.L, 1)} cm), so the bed breaks through with the carbon only ${pct}% used. A longer bed, slower gas or smaller particles would fix it.`
+    : `H<sub>UNB</sub> = ${fx(M.HUNB, 1)} cm of unused bed is left when the bed comes off stream. It does not grow with the bed length, so a longer bed wastes a smaller share of its carbon.`;
+}
+
+/* ---------- sliders ---------- */
+const SL = [
+  { head: 'Gas and bed' },
+  { id: 'Q', lab: 'Gas flow Q', min: 200, max: 1500, step: 10, out: v => `${fx(v, 0)} cm³/s`, sub: () => `velocity ${fx(M.vel, 1)} cm/s in the 4 cm bed. Example 7.3: 754` },
+  { id: 'L', lab: 'Bed length H<sub>T</sub>', min: 4, max: 40, step: 0.1, out: v => `${fx(v, 1)} cm`, sub: () => `${fx(M.M, 1)} g of carbon. Example 7.3: 14 cm, 79.2 g` },
+  { id: 'ppm', lab: 'Inlet concentration c<sub>0</sub>', min: 100, max: 2000, step: 20, out: v => `${fx(v, 0)} ppm`, sub: () => `${fx(M.mdot, 2)} g/h of alcohol. Example 7.3: 600 ppm by mass` },
+  { id: 'qsat', lab: 'Carbon capacity q<sub>sat</sub>', min: 0.04, max: 0.25, step: 'any', out: v => `${fx(v, 3)} g/g`, sub: () => `Example 7.3 gives ${fx(EX.qsat0, 3)} g alcohol per g carbon` },
+  { head: 'Mass transfer' },
+  { id: 'dp', lab: 'Particle size, relative', min: 0.5, max: 2, step: 0.05, out: v => `${fx(v, 2)} ×`, sub: () => `H<sub>UNB</sub> at this flow: ${fx(M.H, 1)} cm (assumed trend, see below)` },
+  { head: 'Questions to answer' },
+  { id: 'cb', lab: 'Break-point criterion c/c<sub>0</sub>', min: 0.005, max: 0.2, step: 0.005, out: v => v.toFixed(3), sub: () => 'Example 7.3 uses 0.01' },
+  { id: 'tNew', lab: 'Break point wanted for a new bed, t<sub>b</sub>′', min: 2, max: 24, step: 0.5, out: v => `${fx(v, 1)} h`, sub: () => 'Example 7.3(b): 6 h' }
+];
+function buildControls() {
+  const box = $('#sliders'); box.innerHTML = '';
+  SL.forEach(c => {
+    if (c.head) { const h = document.createElement('div'); h.className = 'hd'; h.style.cssText = 'font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);margin:8px 0 8px;padding-bottom:3px'; h.textContent = c.head; box.appendChild(h); return; }
+    const d = document.createElement('div'); d.className = 'sl';
+    d.innerHTML = `<label for="sl-${c.id}">${c.lab}</label><output id="sl-${c.id}-o" for="sl-${c.id}"></output><input type="range" id="sl-${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" value="${S[c.id]}"><span class="sub" id="sl-${c.id}-s"></span>`;
+    box.appendChild(d);
+    d.querySelector('input').addEventListener('input', e => { S[c.id] = +e.target.value; onModel(); });
+  });
+}
+function syncSliders() { SL.forEach(c => { if (!c.id) return; const el = $('#sl-' + c.id); if (el) el.value = S[c.id]; }); $('#c-ideal').checked = S.ideal; }
+function updateSliderText() { SL.forEach(c => { if (!c.id) return; $('#sl-' + c.id + '-o').textContent = c.out(S[c.id]); $('#sl-' + c.id + '-s').innerHTML = c.sub(); }); }
+
+const PRESETS = [
+  ['Example 7.3', () => Object.assign(S, { ...DEF, t: S.t })],
+  ['Early breakthrough', () => Object.assign(S, { ...DEF, Q: 1100, L: 10, dp: 1.2, t: 0 })],
+  ['Bed for a 6 h run', () => { Object.assign(S, { ...DEF, t: 0 }); S.L = Math.round(model(S).HTn * 10) / 10; }],
+  ['Ideal sharp front', () => { Object.assign(S, { ...DEF, ideal: true, t: 0 }); }]
+];
+function buildPresets() {
+  const box = $('#presets'); box.innerHTML = '';
+  PRESETS.forEach(p => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = p[0]; b.addEventListener('click', () => { p[1](); S.hold = 0; syncSliders(); onModel(true); }); box.appendChild(b); });
+}
+
+/* ---------- numbers ---------- */
+function buildNums() {
+  const rows = [], H = t => rows.push(['hd', t]), A = (l, v, cls, tag, id) => rows.push(['row', l, v, cls || '', tag || '', id || '']);
+  const noTb = !(M.tb > 0);
+  H('Right now');
+  A('Time on stream', '', '', '', 'n-t');
+  A('Outlet concentration', '', '', '', 'n-c');
+  A('Alcohol adsorbed so far', '', '', '', 'n-ads');
+  A('Average loading of the carbon', '', '', '', 'n-ql');
+  H('Feed and bed');
+  A('Air flow', `${fx(M.air, 0)} g/h`);
+  A('Alcohol fed, ṁ = air × c<sub>0</sub>', `${fx(M.mdot, 3)} g/h`);
+  A('Gas velocity', `${fx(M.vel, 1)} cm/s`);
+  A('Carbon in the bed, M', `${fx(M.M, 1)} g`);
+  A('Pressure drop, relative to the example', fx(M.dpRel, 2), M.dpRel > 2 ? 'bad' : '', 'assumed');
+  H('Read from the breakthrough curve');
+  A('Break point t<sub>b</sub>', noTb ? '0 h, at once' : `${fx(M.tb, 2)} h`, noTb ? 'bad' : '');
+  A('Total time t<sub>t</sub> (t<sub>s</sub> on the slides)', `${fx(M.ttc, 2)} h`);
+  A('Area used at the break point t<sub>u</sub>', `${fx(M.tu, 2)} h`);
+  A('Fraction of capacity used, t<sub>u</sub>/t<sub>t</sub>', noTb ? '—' : fx(M.frac, 3), !noTb && M.frac < 0.5 ? 'bad' : '');
+  A('Used bed H<sub>B</sub>', noTb ? '—' : `${fx(M.HB, 2)} cm`);
+  A('Unused bed H<sub>UNB</sub> (LUB)', noTb ? '—' : `${fx(M.HUNB, 2)} cm`);
+  A('Saturation loading q<sub>sat</sub> = ṁ t<sub>t</sub> / M', `${fx(M.qsatc, 3)} g/g`);
+  H(`A longer bed (Example 7.3b, t<sub>b</sub>′ = ${fx(S.tNew, 1)} h)`);
+  A('Used bed needed H<sub>B</sub>′ = H<sub>B</sub> t<sub>b</sub>′/t<sub>b</sub>', noTb ? '—' : `${fx(M.HBn, 2)} cm`);
+  A('Total bed H<sub>T</sub>′ = H<sub>B</sub>′ + H<sub>UNB</sub>', noTb ? '—' : `${fx(M.HTn, 1)} cm`, noTb ? '' : 'good');
+  A('Capacity used in the new bed', noTb ? '—' : `${fx(M.utilN * 100, 0)}%`);
+  $('#nums').innerHTML = rows.map(r => r[0] === 'hd' ? `<div class="hd">${r[1]}</div>` : `<dt>${r[1]}${r[4] ? `<span class="tag">${r[4]}</span>` : ''}</dt><dd class="${r[3]}"${r[5] ? ` id="${r[5]}"` : ''}>${r[2]}</dd>`).join('');
+}
+function updateNums() {
+  const c = M.c(S.t), ads = M.mdot * M.area(S.t);
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  set('n-t', `${fx(S.t, 2)} h`);
+  set('n-c', `c/c₀ = ${fx(c, 3)}  (${fx(c * S.ppm, c * S.ppm < 10 ? 1 : 0)} ppm)`);
+  set('n-ads', `${fx(ads, 2)} g of ${fx(M.mdot * S.t, 2)} g fed`);
+  set('n-ql', `${fx(ads / M.M, 3)} g/g`);
+}
+
+/* ---------- charts ---------- */
+const SUB = (b, sb, r = '') => `${b}<tspan font-size="8" dy="2">${sb}</tspan><tspan dy="-2">${r}</tspan>`;
+const nice = x => { const p = Math.pow(10, Math.floor(Math.log10(x))), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+function frame(svg, W, H, m, xmax, ymax, xt, yt, xl, yl, fy) {
+  const X = v => m.l + v / xmax * (W - m.l - m.r), Y = v => m.t + (1 - v / ymax) * (H - m.t - m.b);
+  let s = '';
+  for (let v = 0; v <= xmax + 1e-9; v += xt) s += `<path class="gridl" d="M${X(v).toFixed(1)},${m.t} V${H - m.b}"/><text class="ct" text-anchor="middle" x="${X(v).toFixed(1)}" y="${H - m.b + 15}">${+v.toFixed(2)}</text>`;
+  for (let v = 0; v <= ymax + 1e-9; v += yt) s += `<path class="gridl" d="M${m.l},${Y(v).toFixed(1)} H${W - m.r}"/><text class="ct" text-anchor="end" x="${m.l - 6}" y="${(Y(v) + 3.5).toFixed(1)}">${fy ? fy(v) : +v.toFixed(2)}</text>`;
+  s += `<path class="axis" d="M${m.l},${m.t} V${H - m.b} H${W - m.r}"/>`;
+  s += `<text class="cl" text-anchor="middle" x="${(m.l + (W - m.l - m.r) / 2).toFixed(1)}" y="${H - 6}">${xl}</text>`;
+  s += `<text class="cl" text-anchor="middle" transform="translate(13,${(m.t + (H - m.t - m.b) / 2).toFixed(1)}) rotate(-90)">${yl}</text>`;
+  return { X, Y, s };
+}
+const poly = (pts, X, Y) => pts.map(p => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' ');
+const BASE = model(DEF, 3000);
+
+function chartBT() {
+  const nw = isNarrow(), W = nw ? 520 : 1000, H = nw ? 360 : 340, m = { l: 56, r: 16, t: 16, b: 44 };
+  $('#ch-bt').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const xmax = nice(Math.max(7.2, 1.25 * M.tt, 1.06 * M.t95)) === 10 && Math.max(7.2, 1.25 * M.tt, 1.06 * M.t95) < 8 ? 8 : Math.ceil(Math.max(7.2, 1.25 * M.tt, 1.06 * M.t95));
+  const xt = xmax <= 10 ? 1 : xmax <= 20 ? 2 : xmax <= 50 ? 5 : 10;
+  const fr = frame('#ch-bt', W, H, m, xmax, 1.05, xt, 0.2, 'time on stream, h', 'c/c₀ at the bed outlet', v => v.toFixed(1));
+  const { X, Y } = fr;
+  const N = 300, pts = []; for (let i = 0; i <= N; i++) { const t = i / N * xmax; pts.push([t, M.c(t)]); }
+  let s = fr.s;
+  const noTb = !(M.tb > 0), tbc = Math.min(M.tb, xmax), tcut = Math.min(M.tEnd, xmax);
+  const sliceC = (a, b) => { const o = []; const n = 120; for (let i = 0; i <= n; i++) { const t = a + (b - a) * i / n; o.push([t, M.c(t)]); } return o; };
+  if (!noTb) s += `<polygon class="aused" points="${poly([[0, 1], ...sliceC(0, tbc), [tbc, 1]], X, Y)}"/>`;
+  const tc = Math.min(M.tt * (1 + Pinv(0.993) * M.H / S.L), xmax);
+  if (tc > tbc) s += `<polygon class="aunused" points="${poly([[tbc, 1], ...sliceC(tbc, tc), [tc, 1]], X, Y)}"/>`;
+  // ideal sharp front and the example curve for comparison
+  s += `<path class="ideal" d="M${X(0).toFixed(1)},${Y(0).toFixed(1)} H${X(M.tt).toFixed(1)} V${Y(1).toFixed(1)} H${X(xmax).toFixed(1)}"/>`;
+  const gp = []; for (let i = 0; i <= N; i++) { const t = i / N * xmax; gp.push([t, BASE.c(t)]); }
+  s += `<polyline class="ghost" points="${poly(gp, X, Y)}"/>`;
+  s += `<polyline class="curve1" points="${poly(pts, X, Y)}"/>`;
+  s += `<path class="ref" d="M${X(M.tt).toFixed(1)},${Y(0)} V${Y(1.05)}"/><text class="ct b" x="${(X(M.tt) + 5).toFixed(1)}" y="${Y(0.06).toFixed(1)}">t<tspan font-size="8" dy="2">t</tspan><tspan dy="-2"> = ${fx(M.ttc, 2)} h</tspan></text>`;
+  if (!noTb) {
+    s += `<path class="ref" d="M${X(M.tb).toFixed(1)},${Y(0)} V${Y(S.cb)}"/><path class="ref" d="M${X(0)},${Y(S.cb).toFixed(1)} H${X(M.tb).toFixed(1)}"/>`;
+    s += `<circle class="bdot" cx="${X(M.tb).toFixed(1)}" cy="${Y(S.cb).toFixed(1)}" r="5.5"/>`;
+    const near = X(M.tb) < 150;
+    s += `<text class="cv" text-anchor="${near ? 'start' : 'end'}" x="${(X(M.tb) + (near ? 12 : -12)).toFixed(1)}" y="${(near ? Y(0.3) : Y(S.cb) - 14).toFixed(1)}">break point ${fx(M.tb, 2)} h</text>`;
+    if (X(M.tb) - X(0) > 120) {
+      s += `<text class="cl" text-anchor="middle" x="${X(M.tb / 2).toFixed(1)}" y="${Y(0.55).toFixed(1)}">used before the</text><text class="cl" text-anchor="middle" x="${X(M.tb / 2).toFixed(1)}" y="${(Y(0.55) + 15).toFixed(1)}">break point</text><text class="cv" text-anchor="middle" x="${X(M.tb / 2).toFixed(1)}" y="${(Y(0.55) + 32).toFixed(1)}">t<tspan font-size="8" dy="2">u</tspan><tspan dy="-2"> = ${fx(M.tu, 2)} h</tspan></text>`;
+    }
+    if (tc - tbc > 0.6 * xmax / 7.2) s += `<text class="cl" x="${(X(Math.min(tbc + 0.15, xmax)) + 4).toFixed(1)}" y="${Y(0.93).toFixed(1)}">still unused</text><text class="cv" x="${(X(Math.min(tbc + 0.15, xmax)) + 4).toFixed(1)}" y="${(Y(0.93) + 15).toFixed(1)}">t<tspan font-size="8" dy="2">t</tspan><tspan dy="-2"> − t</tspan><tspan font-size="8" dy="2">u</tspan><tspan dy="-2"> = ${fx(M.ttc - M.tu, 2)} h</tspan></text>`;
+  } else s += `<text class="cv" x="${X(0) + 10}" y="${Y(0.7).toFixed(1)}">c/c₀ is above the criterion from the start</text>`;
+  // legend
+  if (!nw) s += `<g transform="translate(${W - 250},${H - m.b - 84})"><rect x="-8" y="-6" width="244" height="66" rx="4" fill="var(--panel)" stroke="var(--rule)"/><path class="curve1" d="M0,6 H26"/><text class="ct b" x="32" y="9.5">this bed</text><path class="ghost" d="M0,24 H26"/><text class="ct b" x="32" y="27.5">Example 7.3 (for comparison)</text><path class="ideal" d="M0,42 H26"/><text class="ct b" x="32" y="45.5">ideal sharp front</text></g>`;
+  s += `<g id="cur"><path class="cursor" id="cur-l" d=""/><circle class="cdot" id="cur-d" r="5" cx="-20" cy="-20"/></g>`;
+  $('#ch-bt').innerHTML = s;
+  chartBT.X = X; chartBT.Y = Y; chartBT.m = m; chartBT.H = H; chartBT.xmax = xmax;
+}
+function chartBTCursor() {
+  if (!chartBT.X) return;
+  const t = Math.min(S.t, chartBT.xmax), c = M.c(S.t);
+  $('#cur-l').setAttribute('d', `M${chartBT.X(t).toFixed(1)},${chartBT.Y(0)} V${chartBT.Y(1.05)}`);
+  $('#cur-d').setAttribute('cx', chartBT.X(t).toFixed(1)); $('#cur-d').setAttribute('cy', chartBT.Y(c).toFixed(1));
+}
+
+function chartProf() {
+  const W = 360, H = 320, m = { l: 48, r: 14, t: 16, b: 44 };
+  const xt = S.L <= 12 ? 2 : S.L <= 24 ? 4 : 8;
+  const fr = frame('#ch-prof', W, H, m, S.L, 1.05, xt, 0.25, 'distance down the bed, cm', 'c/c₀ in the gas', v => v.toFixed(2));
+  chartProf.X = fr.X; chartProf.Y = fr.Y;
+  let s = fr.s + `<rect id="pz" class="zonefill" x="0" y="${m.t}" width="0" height="${H - m.t - m.b}"/><polyline class="curve1" id="pc" points=""/><path class="cursor" d="M${fr.X(S.L).toFixed(1)},${m.t} V${H - m.b}" opacity=".35"/>`;
+  s += `<text class="ct" x="${m.l + 4}" y="${m.t + 12}">inlet</text><text class="ct" text-anchor="end" x="${W - m.r - 3}" y="${m.t + 12}">outlet</text>`;
+  s += `<text class="cl" id="pzl" text-anchor="middle" x="-50" y="${m.t + 34}">mass-transfer zone</text>`;
+  $('#ch-prof').innerHTML = s;
+}
+function chartProfUpdate() {
+  if (!chartProf.X) return;
+  const X = chartProf.X, Y = chartProf.Y, pts = [];
+  for (let i = 0; i <= 120; i++) { const z = i / 120 * S.L; pts.push([z, bedProfile(M, S.t, z)]); }
+  $('#pc').setAttribute('points', poly(pts, X, Y));
+  const zc = S.t / M.tt * S.L, a = clamp(zc - Pinv(0.95) * M.H, 0, S.L), b = clamp(zc - Pinv(0.05) * M.H, 0, S.L);
+  $('#pz').setAttribute('x', X(a).toFixed(1)); $('#pz').setAttribute('width', Math.max(0, X(b) - X(a)).toFixed(1));
+  const lab = $('#pzl'); if (b - a > 0.2 * S.L) { lab.setAttribute('x', ((X(a) + X(b)) / 2).toFixed(1)); lab.setAttribute('y', Y(0.08).toFixed(1)); lab.style.display = ''; } else lab.style.display = 'none';
+}
+
+function chartUtil() {
+  const W = 360, H = 320, m = { l: 48, r: 14, t: 16, b: 44 };
+  const fr = frame('#ch-util', W, H, m, 40, 1.05, 10, 0.25, 'bed length H<tspan font-size="8" dy="2">T</tspan><tspan dy="-2">, cm</tspan>', `fraction used, ${SUB('t','u','/')}${SUB('t','t')}`, v => v.toFixed(2));
+  const { X, Y } = fr; let s = fr.s, pts = [], first = true;
+  for (let L = 4; L <= 40.01; L += 1) { const mm = model({ ...S, L }, 1500); pts.push([L, mm.tb > 0 ? mm.frac : 0]); }
+  s += `<polyline class="curve1" points="${poly(pts, X, Y)}"/>`;
+  s += `<path class="ref" d="M${X(0)},${Y(1)} H${X(40)}"/>`;
+  if (M.tb > 0) {
+    s += `<path class="ref" d="M${X(S.L).toFixed(1)},${Y(0)} V${Y(M.frac).toFixed(1)}"/><circle class="bdot" cx="${X(S.L).toFixed(1)}" cy="${Y(M.frac).toFixed(1)}" r="5.5"/>`;
+    s += `<text class="cv" text-anchor="${S.L > 24 ? 'end' : 'start'}" x="${(X(S.L) + (S.L > 24 ? -9 : 9)).toFixed(1)}" y="${(Y(M.frac) + 22).toFixed(1)}">${fx(M.frac * 100, 0)}% at ${fx(S.L, 1)} cm</text>`;
+  } else s += `<text class="cv" x="${X(S.L).toFixed(1)}" y="${Y(0.12).toFixed(1)}" text-anchor="middle">no break point</text><circle class="bdot" cx="${X(S.L).toFixed(1)}" cy="${Y(0).toFixed(1)}" r="5.5"/>`;
+  s += `<text class="ct" x="${X(40) - 3}" y="${Y(1) - 5}" text-anchor="end">ideal front: 1.00</text>`;
+  $('#ch-util').innerHTML = s;
+}
+function chartNew() {
+  const W = 360, H = 320, m = { l: 48, r: 14, t: 16, b: 44 };
+  const noTb = !(M.tb > 0);
+  const HTn = tb => M.HUNB + M.HB * tb / M.tb;
+  const ymax = noTb ? 40 : nice(Math.max(HTn(24), S.L) * 1.0) === 100 && HTn(24) < 80 ? 80 : Math.ceil(Math.max(HTn(24), S.L) / 20) * 20;
+  const fr = frame('#ch-new', W, H, m, 24, ymax, 4, ymax / 4, SUB('break point wanted t', 'b', '′, h'), SUB('total bed H', 'T', '′, cm'), v => fx(v, 0));
+  const { X, Y } = fr; let s = fr.s;
+  if (noTb) s += `<text class="cv" text-anchor="middle" x="${(W / 2).toFixed(0)}" y="${(H / 2).toFixed(0)}">this bed has no break point</text>`;
+  else {
+    s += `<polyline class="curve1" points="${poly([[0, HTn(0)], [24, HTn(24)]], X, Y)}"/>`;
+    s += `<path class="ref" d="M${X(0)},${Y(M.HUNB).toFixed(1)} H${X(24)}"/><text class="ct" x="${X(24) - 3}" y="${(Y(M.HUNB) - 5).toFixed(1)}" text-anchor="end">${SUB('H', 'UNB', ' = ' + fx(M.HUNB, 1) + ' cm for every bed')}</text>`;
+    s += `<circle class="bdot" cx="${X(M.tb).toFixed(1)}" cy="${Y(S.L).toFixed(1)}" r="5" opacity=".7"/><text class="ct" x="${(X(M.tb) + 8).toFixed(1)}" y="${(Y(S.L) + 14).toFixed(1)}">this bed</text>`;
+    s += `<path class="ref" d="M${X(S.tNew).toFixed(1)},${Y(0)} V${Y(M.HTn).toFixed(1)} H${X(0)}"/><circle class="bdot" cx="${X(S.tNew).toFixed(1)}" cy="${Y(M.HTn).toFixed(1)}" r="5.5"/>`;
+    s += `<text class="cv" text-anchor="${S.tNew > 14 ? 'end' : 'start'}" x="${(X(S.tNew) + (S.tNew > 14 ? -9 : 9)).toFixed(1)}" y="${(Y(M.HTn) - 9).toFixed(1)}">${fx(M.HTn, 1)} cm for ${fx(S.tNew, 1)} h</text>`;
+  }
+  $('#ch-new').innerHTML = s;
+}
+
+/* ---------- the loop ---------- */
+function onModel(resetRun) {
+  recompute();
+  if (resetRun) S.t = Math.min(S.t, tRun);
+  updateSliderText(); buildNums(); buildStrip(); buildLabels();
+  chartBT(); chartProf(); chartUtil(); chartNew();
+  $('#colcap').textContent = `Schematic, not to scale: the bed is drawn at a fixed height. Gas enters at the top and flows down, so the bed does not fluidise. Bed diameter 4 cm, as in Example 7.3.`;
+  $('#sl-time').value = Math.round(S.t / tRun * 1000); renderFrame(0);
+  updateBrackets();
+}
+function renderFrame(dt) {
+  if (dt > 0) stepDots(Math.min(dt, 0.05));
+  updateBed(); updateGauge(); updateRegime(); updateDesign(); updateNums(); chartBTCursor(); chartProfUpdate();
+  $('#o-time').textContent = fx(S.t, 2) + ' h';
+  const tl = $('#sl-time'); if (document.activeElement !== tl) tl.value = Math.round(S.t / tRun * 1000);
+}
+let last = 0;
+function tick(ts) {
+  const dt = last ? (ts - last) / 1000 : 0; last = ts;
+  if (S.play) {
+    if (S.hold > 0) { S.hold -= dt; if (S.hold <= 0) { S.t = 0; } }
+    else {
+      S.t += dt * tRun / RUN_SECONDS * S.speed;
+      if (S.t >= tRun) { S.t = tRun; S.hold = 2.2; }
+    }
+  }
+  renderFrame(dt);
+  requestAnimationFrame(tick);
+}
+
+/* ---------- events ---------- */
+function wire() {
+  const play = $('#b-play');
+  const setPlay = v => { S.play = v; play.setAttribute('aria-pressed', v); play.textContent = v ? 'Pause' : 'Play'; };
+  setPlay(S.play);
+  play.addEventListener('click', () => setPlay(!S.play));
+  $('#b-restart').addEventListener('click', () => { S.t = 0; S.hold = 0; renderFrame(0); });
+  $('#b-tb').addEventListener('click', () => { setPlay(false); S.t = clamp(M.tb, 0, tRun); renderFrame(0); });
+  $('#b-tt').addEventListener('click', () => { setPlay(false); S.t = clamp(M.tt, 0, tRun); renderFrame(0); });
+  document.querySelectorAll('[data-sp]').forEach(b => b.addEventListener('click', () => {
+    S.speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  }));
+  $('#c-lbl').addEventListener('change', e => { S.labels = e.target.checked; buildLabels(); updateBrackets(); renderFrame(0); });
+  $('#c-ideal').addEventListener('change', e => { S.ideal = e.target.checked; onModel(); });
+  $('#sl-time').addEventListener('input', e => { setPlay(false); S.hold = 0; S.t = +e.target.value / 1000 * tRun; renderFrame(0); });
+  let wasN = isNarrow(); window.addEventListener('resize', () => { if (isNarrow() !== wasN) { wasN = isNarrow(); onModel(); } });
+}
+
+buildStatic(); buildDots(); buildOverlay(); buildControls(); buildPresets(); wire();
+recompute(); syncSliders(); onModel();
+window.__bed = { S, get M() { return M; }, get tRun() { return tRun; }, set(p) { Object.assign(S, p); syncSliders(); onModel(); }, at(t) { S.t = t; S.play = false; renderFrame(0); }, Core };
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

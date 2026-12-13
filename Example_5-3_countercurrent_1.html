@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Example 5-3 Countercurrent Extraction</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400;1,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* layout: the diagram is the working surface on the left; a narrow instrument panel on the right carries the
+   steps, the inputs and the worksheet. On a phone the panel drops under the diagram. */
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --grid:#dde3ea;
+  --navy:#1c3f6e; --gold:#a87c00; --tie:#18803a; --bal:#1d5fc4; --op:#c4302b; --dome:#e9f0fa; --chip:#e8edf3;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#253040;
+    --navy:#9cc2f3; --gold:#e6b93e; --tie:#5ccf80; --bal:#73adff; --op:#ff8176; --dome:#1a2534; --chip:#202b38;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --grid:#253040;
+  --navy:#9cc2f3; --gold:#e6b93e; --tie:#5ccf80; --bal:#73adff; --op:#ff8176; --dome:#1a2534; --chip:#202b38;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;
+  padding-block:18px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);width:100%}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:0;text-wrap:balance;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:70ch}
+.app{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(310px,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px;min-width:0}
+@media (min-width:901px){.stage{position:sticky;top:calc(10px + env(safe-area-inset-top,0px))}}
+#plot{width:100%;touch-action:none}
+#plot svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+.src{margin:4px 6px 2px;font-size:12.5px;color:var(--muted)}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.group{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px 14px;min-width:0}
+.group h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px}
+/* stepper */
+.steps{display:flex;flex-direction:column;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.chips button{font:inherit;font-size:13.5px;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 9px;cursor:pointer}
+.chips button .n{font-family:var(--mono);font-weight:500;margin-right:5px;color:var(--muted)}
+.chips button.done{background:transparent}
+.chips button.on{background:var(--navy);border-color:var(--navy);color:var(--panel)}
+.chips button.on .n{color:var(--panel)}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav button,.btn{font:inherit;font-weight:500;border:1px solid var(--navy);background:transparent;color:var(--navy);border-radius:4px;padding:6px 14px;cursor:pointer}
+.nav button.primary{background:var(--navy);color:var(--panel)}
+.nav button:disabled{opacity:.4;cursor:default}
+.nav .hint{font-size:12.5px;color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* explanation */
+#explain{border-left:4px solid var(--gold)}
+#explain h3{margin:0 0 6px;font-size:16px;font-weight:600}
+#explain p{margin:0 0 6px}
+#explain .eq{font-family:var(--mono);font-size:13.5px;margin:2px 0;overflow-x:auto;white-space:nowrap}
+#explain .note{font-size:13px;color:var(--muted);margin-top:8px}
+#explain .warn{color:var(--op);font-weight:500}
+.tie{color:var(--tie)} .bal{color:var(--bal)} .op{color:var(--op)}
+/* inputs */
+.field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin-bottom:10px}
+.field label{font-size:13.5px}
+.field output,.field .num{font-family:var(--mono);font-size:13.5px;font-variant-numeric:tabular-nums}
+.field input[type=range]{grid-column:1 / -1;width:100%;accent-color:var(--navy);margin:0}
+.field input[type=number]{width:6.2em;font:inherit;font-family:var(--mono);font-size:13.5px;padding:3px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.check{display:flex;gap:7px;align-items:center;font-size:13.5px}
+.check input{accent-color:var(--navy)}
+/* worksheet */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:4px 8px;text-align:right;font-family:var(--mono);font-size:13.5px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-family:var(--sans);font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.03em}
+th:first-child,td:first-child{text-align:left;font-family:var(--sans);font-weight:500}
+td.na{color:var(--muted)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin-top:10px;font-size:13.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.kv dd.big{font-size:17px;font-weight:500;color:var(--navy)}
+/* svg classes */
+.g-grid{stroke:var(--grid);stroke-width:1;fill:none}
+.g-axis{stroke:var(--ink);stroke-width:1.4;fill:none}
+.g-curve{stroke:var(--ink);stroke-width:2.2;fill:var(--dome);stroke-linejoin:round}
+.g-curve-nofill{stroke:var(--ink);stroke-width:2.2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.g-dome{fill:var(--dome);stroke:none}
+.g-tie0{stroke:var(--tie);stroke-width:1;opacity:.45;fill:none}
+.g-tie{stroke:var(--tie);stroke-width:2.6;fill:none;stroke-linecap:round}
+.g-bal{stroke:var(--bal);stroke-width:2;fill:none;stroke-linecap:round}
+.g-op{stroke:var(--op);stroke-width:1.8;fill:none;stroke-linecap:round}
+.g-op-d{stroke:var(--op);stroke-width:1.3;fill:none;stroke-dasharray:6 4}
+.g-guide{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 4;fill:none}
+.g-faint{opacity:.35}
+.p-ink{fill:var(--ink)} .p-bal{fill:var(--bal)} .p-tie{fill:var(--tie)} .p-op{fill:var(--op)}
+.t{fill:var(--ink);font-size:13px}
+.t-m{fill:var(--muted);font-size:12px}
+.t-lab{font-size:16px;font-weight:600;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.t-small{font-size:12px;paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+.t-ink{fill:var(--ink)} .t-bal{fill:var(--bal)} .t-tie{fill:var(--tie)} .t-op{fill:var(--op)} .t-muted{fill:var(--muted)}
+.handle{fill:transparent;cursor:grab}
+.one-phase{fill:var(--op);font-size:14px;font-weight:500}
+@media (prefers-reduced-motion:no-preference){.chips button,.nav button{transition:background-color .12s}}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">CHE 316 · Module 5 · Liquid–liquid extraction</div>
+    <h1>Example 5-3: countercurrent stages</h1>
+    <p>Acetone is extracted from water with chloroform in a countercurrent cascade. Equilibrium data: Table 5-1, 25 °C.</p>
+  </header>
+
+  <main class="app">
+    <section class="stage" aria-label="Right-triangle diagram">
+      <div id="plot"></div>
+      <p class="src" id="viewnote"></p>
+    </section>
+
+    <aside class="panel">
+      <div class="group steps">
+        <h2>Construction</h2>
+        <ol class="chips" id="chips"></ol>
+        <div class="nav">
+          <button type="button" id="back">Back</button>
+          <button type="button" id="next" class="primary">Next</button>
+          <button type="button" id="restart">Start at step 1</button>
+          <span class="hint">or use ← →</span>
+        </div>
+      </div>
+
+      <div class="group" id="explain" aria-live="polite"></div>
+
+      <div class="group">
+        <h2>Worksheet</h2>
+        <dl class="kv" id="kv" style="margin-top:0"></dl>
+        <div class="tw" style="margin-top:10px"><table id="sheet"></table></div>
+      </div>
+
+      <div class="group">
+        <h2>Problem data</h2>
+        <div class="field">
+          <label for="inF">Feed, F (kg/h)</label>
+          <input type="number" id="inF" min="100" max="10000" step="50" value="1000">
+        </div>
+        <div class="field">
+          <label for="inXF">Acetone in the feed</label>
+          <output id="outXF" for="inXF">0.400</output>
+          <input type="range" id="inXF" min="0.15" max="0.50" step="0.005" value="0.40">
+        </div>
+        <div class="field">
+          <label for="inX1">Acetone in the raffinate product, R<sub>1</sub></label>
+          <output id="outX1" for="inX1">0.050</output>
+          <input type="range" id="inX1" min="0.01" max="0.15" step="0.005" value="0.05">
+        </div>
+        <div class="field">
+          <label for="inS">Solvent, S (kg/h)</label>
+          <input type="number" id="inSnum" min="0" max="50000" step="5" value="375" aria-label="Solvent in kg per hour">
+          <input type="range" id="inS" min="0.10" max="2.00" step="0.005" value="0.375">
+        </div>
+        <div class="row" style="margin-bottom:10px">
+          <button type="button" class="btn" id="s15">Set S = 1.5 S<sub>min</sub></button>
+          <button type="button" class="btn" id="reset">Reset to Example 5-3</button>
+        </div>
+        <div class="row">
+          <label class="check" for="view">View
+            <select id="view" style="font:inherit;padding:2px 4px;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink)">
+              <option value="auto" selected>follow the step</option>
+              <option value="tri">triangle only</option>
+              <option value="wide">wide, to show Δ</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="showTies" checked> Show the tabulated tie lines</label>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+"use strict";
+/* ---------- Table 5-1: water-chloroform-acetone at 25 C, mass fractions [acetone, water] ---------- */
+const RAFF = [[0, 0.9919], [0.158, 0.8297], [0.256, 0.7311], [0.36, 0.6229], [0.493, 0.456], [0.557, 0.345]];
+const EXT  = [[0, 0.005], [0.287, 0.013], [0.421, 0.022], [0.527, 0.044], [0.613, 0.103], [0.61, 0.186]];
+const TMAX = 0.557;
+
+/* monotone cubic interpolation (Fritsch-Carlson), same scheme as scipy's PchipInterpolator */
+function pchip(xs, ys) {
+  const n = xs.length, h = [], dl = [], d = new Array(n);
+  for (let i = 0; i < n - 1; i++) { h.push(xs[i + 1] - xs[i]); dl.push((ys[i + 1] - ys[i]) / h[i]); }
+  const edge = (h0, h1, d0, d1) => {
+    let v = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+    if (Math.sign(v) !== Math.sign(d0)) v = 0;
+    else if (Math.sign(d0) !== Math.sign(d1) && Math.abs(v) > 3 * Math.abs(d0)) v = 3 * d0;
+    return v;
+  };
+  for (let i = 1; i < n - 1; i++) {
+    if (dl[i - 1] * dl[i] <= 0) d[i] = 0;
+    else { const w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1]; d[i] = (w1 + w2) / (w1 / dl[i - 1] + w2 / dl[i]); }
+  }
+  d[0] = edge(h[0], h[1], dl[0], dl[1]); d[n - 1] = edge(h[n - 2], h[n - 3], dl[n - 2], dl[n - 3]);
+  return x => {
+    let i = 0; while (i < n - 2 && x > xs[i + 1]) i++;
+    const t = (x - xs[i]) / h[i], t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h[i] * d[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h[i] * d[i + 1];
+  };
+}
+const TS = RAFF.map(r => r[0]);
+const rw = pchip(TS, RAFF.map(r => r[1])), ea = pchip(TS, EXT.map(r => r[0])), ew = pchip(TS, EXT.map(r => r[1]));
+/* a tie line is labelled by t, the acetone fraction at its raffinate end. Points are [water, acetone]. */
+const Rpt = t => [rw(t), t], Ept = t => [ew(t), ea(t)];
+const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+function lineInt(p1, p2, p3, p4) { const d1 = sub(p2, p1), d2 = sub(p4, p3), s = cross(sub(p3, p1), d2) / cross(d1, d2); return [p1[0] + s * d1[0], p1[1] + s * d1[1]]; }
+function bisect(f, lo, hi) {
+  let flo = f(lo), fhi = f(hi);
+  if (!isFinite(flo) || !isFinite(fhi) || flo * fhi > 0) return null;
+  for (let i = 0; i < 70; i++) { const mid = 0.5 * (lo + hi), fm = f(mid); if (flo * fm <= 0) hi = mid; else { lo = mid; flo = fm; } }
+  return 0.5 * (lo + hi);
+}
+
+function solve(F, xF, x1, S) {
+  const S0 = [0, 0], Fp = [1 - xF, xF], R1 = Rpt(x1), o = { F, xF, x1, S, S0, Fp, R1, ok: false };
+  /* minimum solvent: every tie line between R1 and F is a possible pinch */
+  const tF = bisect(t => cross(sub(Ept(t), Rpt(t)), sub(Fp, Rpt(t))), Math.max(x1, xF - 0.1), TMAX);
+  if (tF === null) { o.msg = "The feed is richer than the tabulated tie lines reach."; return o; }
+  o.tF = tF;
+  let best = null;
+  for (let i = 0; i <= 80; i++) {
+    const t = x1 + (tF - x1) * i / 80, D = lineInt(Rpt(t), Ept(t), S0, R1);
+    let EN = null;
+    if (i === 80) EN = Ept(tF);
+    else { const tau = bisect(q => cross(sub(Ept(q), D), sub(Fp, D)), 0.02, TMAX); if (tau !== null) EN = Ept(tau); }
+    if (!EN) continue;
+    const M = lineInt(S0, Fp, R1, EN), s = F * (Fp[0] / M[0] - 1);
+    if (isFinite(s) && (!best || s > best.S)) best = { S: s, t, D, EN, M };
+  }
+  const fe = { t: tF, D: lineInt(Rpt(tF), Ept(tF), S0, R1), EN: Ept(tF) };
+  fe.M = lineInt(S0, Fp, R1, fe.EN); fe.S = F * (Fp[0] / fe.M[0] - 1);
+  o.feedPinch = !(best && best.S > 1.005 * fe.S);   // the feed tie line controls unless another one clearly needs more solvent
+  if (o.feedPinch) best = fe;
+  o.Smin = best.S; o.Dmin = best.D; o.ENmin = best.EN; o.Mmin = best.M; o.tPinch = best.t;
+  /* operating point */
+  const Mflow = F + S, M = [Fp[0] * F / Mflow, xF * F / Mflow]; o.Mflow = Mflow; o.M = M;
+  const tN = bisect(t => cross(sub(Ept(t), R1), sub(M, R1)), 1e-4, TMAX);
+  if (tN === null || Ept(tN)[1] <= M[1]) { o.msg = "M is outside the two-phase region. Lower the solvent rate."; return o; }
+  const EN = Ept(tN); o.EN = EN; o.tN = tN;
+  o.ENflow = Mflow * (M[1] - R1[1]) / (EN[1] - R1[1]); o.R1flow = Mflow - o.ENflow;
+  if (!(o.ENflow > 0 && o.R1flow > 0)) { o.msg = "The balance gives a negative flow. Check the raffinate target."; return o; }
+  /* delta point kept as a weighted vector so that S = R1 (parallel operating lines) causes no trouble */
+  const w = S - o.R1flow, Dv = [-o.R1flow * R1[0], -o.R1flow * R1[1]];
+  o.w = w; o.Dv = Dv; o.D = Math.abs(w) > 1e-6 ? [Dv[0] / w, Dv[1] / w] : null;
+  o.recovery = 1 - o.R1flow * x1 / (F * xF); o.ok = true;
+  /* step off stages from the raffinate-product end */
+  const st = []; let tR = x1; o.done = false;
+  for (let j = 1; j <= 30; j++) {
+    const Ej = Ept(tR); st.push({ j, t: tR, R: Rpt(tR), E: Ej });
+    if (Ej[1] >= EN[1] - 1e-9) { const prev = j > 1 ? st[j - 2].E[1] : R1[1]; o.frac = (j - 1) + (EN[1] - prev) / (Ej[1] - prev); o.done = true; break; }
+    const nx = bisect(t => cross([w * rw(t) - Dv[0], w * t - Dv[1]], [w * Ej[0] - Dv[0], w * Ej[1] - Dv[1]]), tR + 1e-7, TMAX);
+    if (nx === null || nx - tR < 2e-4) break;
+    tR = nx;
+  }
+  o.stages = st; o.N = st.length;
+  return o;
+}
+if (typeof module !== "undefined") { module.exports = { solve, pchip, Rpt, Ept }; }
+
+/* ------------------------------------------- interface ------------------------------------------- */
+if (typeof document !== "undefined") (function () {
+  const DEF = { F: 1000, xF: 0.40, x1: 0.05, S: 375 };
+  const state = { ...DEF, step: 5, shown: Infinity, showTies: true, view: "auto" };
+  const STEPS = ["Plot F, S, R₁", "Minimum solvent", "Operating point", "Δ point", "Step off stages"];
+  const $ = id => document.getElementById(id);
+  const mn = t => t.replace("-", "−");                      // typographic minus for negative numbers
+  const f3 = v => mn(v.toFixed(3)), f2 = v => mn(v.toFixed(2)), f0 = v => mn(v.toFixed(0));
+  let res = null;
+
+  $("chips").innerHTML = STEPS.map((s, i) => `<li><button type="button" data-step="${i + 1}"><span class="n">${i + 1}</span>${s}</button></li>`).join("");
+  $("chips").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.step = +b.dataset.step; state.shown = Infinity; render(); } });
+  const total = () => (res && res.ok ? res.N : 0);
+  function fwd() {
+    if (state.step < 5) { state.step++; state.shown = state.step === 5 ? 1 : Infinity; }
+    else if (state.shown < total()) state.shown++;
+    render();
+  }
+  function bwd() {
+    if (state.step === 5 && Math.min(state.shown, total()) > 1) state.shown = Math.min(state.shown, total()) - 1;
+    else if (state.step > 1) { state.step--; state.shown = Infinity; }
+    render();
+  }
+  $("next").addEventListener("click", fwd); $("back").addEventListener("click", bwd);
+  $("restart").addEventListener("click", () => { state.step = 1; state.shown = Infinity; render(); });
+  document.addEventListener("keydown", e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.key === "ArrowRight") fwd(); if (e.key === "ArrowLeft") bwd();
+  });
+  $("inF").addEventListener("input", e => { const v = +e.target.value; if (v >= 100 && v <= 10000) { const k = v / state.F; state.F = v; state.S = Math.round(state.S * k); render(); } });
+  $("inXF").addEventListener("input", e => { state.xF = +e.target.value; if (state.x1 > state.xF - 0.1) state.x1 = Math.max(0.01, Math.round((state.xF - 0.1) * 200) / 200); render(); });
+  $("inX1").addEventListener("input", e => { state.x1 = Math.min(+e.target.value, Math.round((state.xF - 0.1) * 200) / 200); render(); });
+  $("inS").addEventListener("input", e => { state.S = Math.round(+e.target.value * state.F); render("slider"); });
+  $("inSnum").addEventListener("input", e => { const v = +e.target.value; if (v > 0 && v <= 50000) { state.S = v; render("num"); } });
+  $("s15").addEventListener("click", () => { if (res && res.Smin) { state.S = Math.round(1.5 * res.Smin); render(); } });
+  $("reset").addEventListener("click", () => { Object.assign(state, DEF); $("inF").value = DEF.F; render(); });
+  $("view").addEventListener("change", e => { state.view = e.target.value; render(); });
+  $("showTies").addEventListener("change", e => { state.showTies = e.target.checked; render(); });
+
+  /* curve samples for drawing */
+  const NS = 80, EXTC = [], RAFC = [];
+  for (let i = 0; i <= NS; i++) { const t = TMAX * i / NS; EXTC.push(Ept(t)); RAFC.push(Rpt(t)); }
+
+  function viewBoxFor(r) {
+    const st = state.step, wide = state.view === "wide" || (state.view === "auto" && (st === 2 || st === 4));
+    let x0 = -0.09, x1 = 1.09, y0 = -0.035, y1 = 1.03, note = "";
+    if (wide && r.Smin) {
+      const pts = []; if (st === 2 || state.view === "wide") pts.push(r.Dmin); if (r.ok && r.D && (st >= 4)) pts.push(r.D);
+      let far = false;
+      pts.forEach(p => { if (p[0] < -3 || p[0] > 4.2) { far = true; return; } x0 = Math.min(x0, p[0] - 0.14); x1 = Math.max(x1, p[0] + 0.2); y0 = Math.min(y0, p[1] - 0.06); });
+      if (far || (r.ok && !r.D && st >= 4)) note = r.D ? `Δ is far off the page, at water = ${Math.abs(r.D[0]) > 20 ? f0(r.D[0]) : f2(r.D[0])}.` : "S equals R₁, so Δ is at infinity and the operating lines are parallel.";
+    }
+    return { x0, x1, y0, y1, wide, note };
+  }
+
+  function draw() {
+    const r = res, st = state.step, box = $("plot"), W = Math.max(300, Math.round(box.clientWidth));
+    const vb = viewBoxFor(r), small = W < 520;
+    const ml = 50, mr = 14, mt = 12, mb = 44;
+    const Hmax = window.innerWidth > 900 ? Math.max(380, window.innerHeight - 175) : Infinity;
+    const k = Math.min((W - ml - mr) / (vb.x1 - vb.x0), (Hmax - mt - mb) / (vb.y1 - vb.y0)), H = Math.round((vb.y1 - vb.y0) * k + mt + mb);
+    const ox = ml + (W - ml - mr - k * (vb.x1 - vb.x0)) / 2;
+    const X = x => ox + (x - vb.x0) * k, Y = y => mt + (vb.y1 - y) * k, P = p => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1);
+    const seg = (a, b, cls) => `<path class="${cls}" d="M${P(a)} L${P(b)}"/>`;
+    const dot = (p, cls, rad) => `<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="${rad || 5}" class="${cls}"/>`;
+    const lab = (p, main, subs, cls, dx, dy, anchor, sm) =>
+      `<text x="${(X(p[0]) + dx).toFixed(1)}" y="${(Y(p[1]) + dy).toFixed(1)}" text-anchor="${anchor || "start"}" class="${sm ? "t-small" : "t-lab"} ${cls}"><tspan font-style="italic">${main}</tspan>${subs ? `<tspan dy="4" font-size="${sm ? 9 : 11}">${subs}</tspan>` : ""}</text>`;
+    const extend = (a, b, kk) => [a[0] + kk * (b[0] - a[0]), a[1] + kk * (b[1] - a[1])];
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Right-triangle diagram, acetone against water">`;
+    s += `<defs><clipPath id="clip"><rect x="${ox.toFixed(1)}" y="${mt}" width="${(k * (vb.x1 - vb.x0)).toFixed(1)}" height="${H - mt - mb}"/></clipPath></defs>`;
+    s += `<polygon class="g-dome" points="${EXTC.map(P).join(" ")} ${RAFC.slice().reverse().map(P).join(" ")}"/>`;
+    /* axes, ticks, grid */
+    const xt0 = Math.ceil(vb.x0 / 0.2 - 1e-9), xt1 = Math.floor(vb.x1 / 0.2 + 1e-9), skip = vb.wide && k < 190 ? 2 : 1;
+    for (let i = xt0; i <= xt1; i++) {
+      const v = i * 0.2; if (v > 0 && v < 1 - 1e-9) s += `<path class="g-grid" d="M${X(v).toFixed(1)},${Y(0).toFixed(1)} L${X(v).toFixed(1)},${Y(1 - v).toFixed(1)}"/>`;
+      s += `<path class="g-axis" d="M${X(v).toFixed(1)},${Y(0).toFixed(1)} v5"/>`;
+      if (i % skip === 0) s += `<text class="t-m" text-anchor="middle" x="${X(v).toFixed(1)}" y="${(Y(0) + 19).toFixed(1)}">${v.toFixed(1)}</text>`;
+    }
+    for (let i = 0; i <= 5; i++) {
+      const v = i * 0.2; if (v > vb.y1) continue;
+      if (v > 0 && v < 1) s += `<path class="g-grid" d="M${X(0).toFixed(1)},${Y(v).toFixed(1)} L${X(1 - v).toFixed(1)},${Y(v).toFixed(1)}"/>`;
+      s += `<path class="g-axis" d="M${X(0).toFixed(1)},${Y(v).toFixed(1)} h-5"/>` + (i ? `<text class="t-m" text-anchor="end" x="${(X(0) - 8).toFixed(1)}" y="${(Y(v) + 4).toFixed(1)}">${v.toFixed(1)}</text>` : "");
+    }
+    s += `<g clip-path="url(#clip)">`;
+    s += `<path class="g-axis" d="M${X(vb.x0).toFixed(1)},${Y(0).toFixed(1)} L${X(vb.x1).toFixed(1)},${Y(0).toFixed(1)} M${P([0, 0])} L${P([0, Math.min(1, vb.y1)])} M${P([0, 1])} L${P([1, 0])}"/>`;
+    if (state.showTies) RAFF.forEach((rr, i) => { if (i) s += seg([rr[1], rr[0]], [EXT[i][1], EXT[i][0]], "g-tie0"); });
+    s += `<polyline class="g-curve-nofill" points="${EXTC.map(P).join(" ")}"/><polyline class="g-curve-nofill" points="${RAFC.map(P).join(" ")}"/>`;
+    s += `<path class="g-curve-nofill" stroke-dasharray="3 5" d="M${P(EXTC[NS])} L${P(RAFC[NS])}"/>`;
+    const { S0, Fp, R1 } = r;
+    /* step 2: minimum solvent */
+    if (st === 2 && r.Smin) {
+      const far = extend(S0, R1, r.Dmin[0] / R1[0] * 1.06);
+      s += seg(S0, far, "g-op");
+      [0.3, 0.6].forEach(fr => { const t = r.x1 + (r.tPinch - r.x1) * fr; s += seg(Ept(t), lineInt(Rpt(t), Ept(t), S0, R1), "g-tie0"); });
+      s += seg(r.ENmin, r.Dmin, "g-tie") + seg(S0, Fp, "g-bal") + seg(R1, r.ENmin, "g-bal");
+      s += dot(r.Dmin, "p-op") + lab(r.Dmin, "Δ", "min", "t-op", -4, -12, "middle");
+      s += dot(r.ENmin, "p-tie") + lab(r.ENmin, "E", "N,min", "t-tie", 10, -10);
+      s += dot(r.Mmin, "p-bal") + lab(r.Mmin, "M", "min", "t-bal", -8, 24, "end");
+    }
+    /* steps 3 to 5: operating point, delta, stages */
+    if (st >= 3 && r.ok) {
+      s += seg(S0, Fp, "g-bal" + (st === 5 ? " g-faint" : "")) + seg(R1, r.EN, "g-bal" + (st === 5 ? " g-faint" : ""));
+      if (st === 4) {
+        const right = r.w < 0, kk = 60;
+        const dEnd = r.D && Math.abs(r.D[0]) < 50 ? r.D : (right ? extend(S0, R1, kk) : extend(R1, S0, kk));
+        const dEnd2 = r.D && Math.abs(r.D[0]) < 50 ? r.D : (right ? extend(r.EN, Fp, kk) : extend(Fp, r.EN, kk));
+        s += seg(right ? S0 : R1, dEnd, "g-op") + seg(right ? r.EN : Fp, dEnd2, "g-op");
+        if (r.D) s += dot(r.D, "p-op", 6) + lab(r.D, "Δ", "", "t-op", 0, -12, "middle");
+      }
+      if (st === 5) {
+        const n = Math.min(state.shown, r.N), right = r.w < 0;
+        for (let i = 0; i < n; i++) {
+          const g = r.stages[i];
+          if (i > 0) {                                  // operating line that located R_j from E_(j-1)
+            const e = r.stages[i - 1].E, far = right ? extend(e, g.R, 40) : extend(g.R, e, 40);
+            s += seg(right ? e : g.R, (r.D && Math.abs(r.D[0]) < 50) ? r.D : far, "g-op-d");
+          }
+          s += seg(g.R, g.E, "g-tie");
+        }
+        for (let i = 0; i < n; i++) {
+          const g = r.stages[i], mid = [(g.R[0] + g.E[0]) / 2, (g.R[1] + g.E[1]) / 2];
+          s += dot(g.R, "p-ink", 3.5) + dot(g.E, "p-ink", 3.5);
+          if (!small) s += `<text class="t-small t-tie" font-weight="600" text-anchor="middle" x="${X(mid[0]).toFixed(1)}" y="${(Y(mid[1]) - 5).toFixed(1)}">${g.j}</text>`;
+          if (!small && i > 0) s += lab(g.R, "R", g.j, "t-ink", 8, -5, "start", true);
+        }
+      }
+      s += dot(r.M, "p-bal", st === 5 ? 3.5 : 5.5) + (st < 5 ? lab(r.M, "M", "", "t-bal", 2, 22, "middle") : "");
+      s += dot(r.EN, "p-bal", 6) + lab(r.EN, "E", "N", "t-bal", 12, -9);
+    }
+    s += `</g>`;
+    /* fixed points and their labels */
+    s += dot(Fp, "p-ink") + lab(Fp, "F", "", "t-ink", 9, -8);
+    s += dot(S0, "p-ink") + lab(S0, "S", "", "t-ink", -10, -9, "end");
+    s += dot(R1, "p-ink") + lab(R1, "R", "1", "t-ink", -10, 24, "end");
+    /* axis titles */
+    s += `<text class="t" text-anchor="middle" x="${X(0.5).toFixed(1)}" y="${H - 6}">mass fraction water</text>`;
+    s += `<text class="t" text-anchor="middle" transform="translate(${(X(0) - 40).toFixed(1)},${Y(0.5).toFixed(1)}) rotate(-90)">mass fraction acetone</text>`;
+    if (!small && !vb.wide) s += `<text class="t-small t-muted" x="${(X(0.02)).toFixed(1)}" y="${(Y(1) + 4).toFixed(1)}" dx="8">acetone</text><text class="t-small t-muted" text-anchor="end" x="${X(vb.x1).toFixed(1)}" y="${(Y(0) - 8).toFixed(1)}">water</text>`;
+    if (st >= 3 && !r.ok && r.msg) s += `<text class="one-phase" x="${(X(0.42)).toFixed(1)}" y="${Y(0.66).toFixed(1)}">${r.msg}</text>`;
+    box.innerHTML = s + "</svg>";
+    $("viewnote").textContent = (vb.note ? vb.note + " " : "") + (vb.wide ? "Wide view: the water axis runs past 1.0 to reach the Δ point." : "Curve interpolated through the six rows of Table 5-1. Lines to Δ are cut at the frame.");
+  }
+
+  function explain() {
+    const r = res, st = state.step, pct = v => (100 * v).toFixed(1) + "%";
+    let h = "";
+    if (st === 1) {
+      h = `<h3>1. Plot F, S and R<sub>1</sub></h3>
+           <p><b>F</b>: ${pct(r.xF)} acetone, ${pct(1 - r.xF)} water. No chloroform, so it lies on the hypotenuse.</p>
+           <p><b>S</b>: pure chloroform, the origin.</p>
+           <p><b>R<sub>1</sub></b>: ${pct(r.x1)} acetone, on the raffinate curve. That fixes water at ${f3(r.R1[0])} and chloroform at ${f3(1 - r.R1[0] - r.R1[1])}.</p>`;
+    } else if (!r.Smin) {
+      h = `<h3>${st}. ${STEPS[st - 1]}</h3><p class="warn">${r.msg}</p>`;
+    } else if (st === 2) {
+      h = `<h3>2. Minimum solvent</h3>
+           <p><span class="op">Extend S–R<sub>1</sub>.</span> Extend the tie lines until they meet it. Each meeting point is a candidate Δ, and the one that needs the most solvent sets S<sub>min</sub>.</p>
+           <p>${r.feedPinch ? `Here it is <span class="tie">the tie line through F</span>` : `Here it is <span class="tie">a tie line below the feed</span>`}: raffinate end at ${pct(r.tPinch)} acetone, extract end E<sub>N,min</sub> at ${pct(r.ENmin[1])}.</p>
+           <div class="eq">Δ<sub>min</sub>: water ${f2(r.Dmin[0])}, acetone ${f3(r.Dmin[1])}</div>
+           <div class="eq">M<sub>min</sub> = SF ∩ R<sub>1</sub>E<sub>N,min</sub>: acetone ${f3(r.Mmin[1])}</div>
+           <div class="eq">S<sub>min</sub> = ${f0(r.F)}(${f3(r.xF)}/${f3(r.Mmin[1])} − 1) = ${f0(r.Smin)} kg/h</div>
+           <p class="note">(S/F)<sub>min</sub> = ${f3(r.Smin / r.F)}. Other tie lines, drawn faint, meet S–R<sub>1</sub> closer in and need less solvent.</p>`;
+    } else if (!r.ok) {
+      h = `<h3>${st}. ${STEPS[st - 1]}</h3><p class="warn">${r.msg}</p>`;
+    } else if (st === 3) {
+      h = `<h3>3. Operating point</h3>
+           <div class="eq">S = ${f0(r.S)} kg/h = ${f2(r.S / r.Smin)} S<sub>min</sub></div>
+           <div class="eq">M = F + S = ${f0(r.Mflow)} kg/h: acetone ${f3(r.M[1])}, water ${f3(r.M[0])}</div>
+           <p><span class="bal">Draw R<sub>1</sub>–M and extend it</span> to the extract curve. That point is E<sub>N</sub>: acetone ${f3(r.EN[1])}, water ${f3(r.EN[0])}.</p>
+           <div class="eq">E<sub>N</sub> = ${f0(r.Mflow)}(${f3(r.M[1])} − ${f3(r.x1)})/(${f3(r.EN[1])} − ${f3(r.x1)}) = ${f0(r.ENflow)} kg/h</div>
+           <div class="eq">R<sub>1</sub> = ${f0(r.Mflow)} − ${f0(r.ENflow)} = ${f0(r.R1flow)} kg/h</div>` +
+          (r.S < r.Smin ? `<p class="warn">S is below S<sub>min</sub>. The balance still closes, but no number of stages reaches this raffinate.</p>` : "");
+    } else if (st === 4) {
+      h = `<h3>4. The Δ point</h3>
+           <div class="eq">Δ = S − R<sub>1</sub> = ${f0(r.S)} − ${f0(r.R1flow)} = ${f0(r.w)} kg/h</div>
+           <p>${r.w < 0 ? "Negative, so Δ lies beyond R<sub>1</sub>, on the water side." : "Positive, so Δ lies beyond S, on the solvent side."}
+              <span class="op">It is where S–R<sub>1</sub> and E<sub>N</sub>–F cross.</span></p>` +
+          (r.D ? `<div class="eq">water: (0 − ${f0(r.R1flow)} × ${f3(r.R1[0])})/(${f0(r.w)}) = ${f2(r.D[0])}</div>
+                  <div class="eq">acetone: (0 − ${f0(r.R1flow)} × ${f3(r.R1[1])})/(${f0(r.w)}) = ${f3(r.D[1])}</div>` : `<p>S equals R<sub>1</sub>: the two lines are parallel and Δ is at infinity.</p>`) +
+          `<p class="note">The two lines cross at a shallow angle. Calculate Δ and plot it instead of trusting the drawn intersection.</p>`;
+    } else {
+      const n = Math.min(state.shown, r.N), last = r.stages[n - 1];
+      h = `<h3>5. Step off the stages</h3>
+           <p><span class="tie">Tie line</span> from R<sub>j</sub> gives E<sub>j</sub>. <span class="op">The line from Δ through E<sub>j</sub></span> cuts the raffinate curve at R<sub>j+1</sub>.</p>
+           <p>Showing ${n} of ${r.N} ${r.N === 1 ? "stage" : "stages"}. ` +
+          (n < r.N ? `E<sub>${last.j}</sub> = ${f3(last.E[1])} is still below E<sub>N</sub> = ${f3(r.EN[1])}: keep going.</p>`
+            : r.done ? `E<sub>${last.j}</sub> = ${f3(last.E[1])} reaches E<sub>N</sub> = ${f3(r.EN[1])}: stop.</p><div class="eq">N = ${r.N} ${r.N === 1 ? "stage" : "stages"} (${r.frac.toFixed(1)} by fraction)</div>`
+            : `</p><p class="warn">The stages stop advancing before they reach E<sub>N</sub>. This is a pinch: S is below S<sub>min</sub> = ${f0(r.Smin)} kg/h.</p>`);
+    }
+    $("explain").innerHTML = h;
+  }
+
+  function sheet() {
+    const r = res, st = state.step; let kv = "";
+    if (r.Smin && st >= 2) kv += `<dt>Minimum solvent, S<sub>min</sub></dt><dd>${f0(r.Smin)} kg/h</dd>`;
+    if (r.ok && st >= 3) kv += `<dt>S / S<sub>min</sub></dt><dd>${f2(r.S / r.Smin)}</dd><dt>Extract E<sub>N</sub></dt><dd>${f0(r.ENflow)} kg/h, ${(100 * r.EN[1]).toFixed(1)}% acetone</dd><dt>Raffinate R<sub>1</sub></dt><dd>${f0(r.R1flow)} kg/h, ${(100 * r.x1).toFixed(1)}% acetone</dd><dt>Acetone recovered</dt><dd>${(100 * r.recovery).toFixed(0)}%</dd>`;
+    if (r.ok && st >= 4) kv += `<dt>Δ (water, acetone)</dt><dd>${r.D ? f2(r.D[0]) + ", " + f2(r.D[1]) : "at infinity"}</dd>`;
+    if (r.ok && st >= 5 && Math.min(state.shown, r.N) >= r.N) kv += `<dt>Equilibrium stages, N</dt><dd class="big">${r.done ? r.N : "pinch"}</dd>`;
+    if (st === 1) kv = `<dt>Feed F</dt><dd>${f0(r.F)} kg/h, ${(100 * r.xF).toFixed(1)}% acetone</dd><dt>Raffinate target</dt><dd>${(100 * r.x1).toFixed(1)}% acetone</dd><dt>Solvent</dt><dd>pure chloroform</dd>`;
+    $("kv").innerHTML = kv;
+    let t = "";
+    if (r.ok && st >= 5) {
+      const n = Math.min(state.shown, r.N);
+      t = `<thead><tr><th>Stage j</th><th>R<sub>j</sub> acetone</th><th>E<sub>j</sub> acetone</th></tr></thead><tbody>` +
+        r.stages.slice(0, n).map(g => `<tr><td>${g.j}</td><td>${f3(g.R[1])}</td><td>${f3(g.E[1])}</td></tr>`).join("") + "</tbody>";
+    }
+    $("sheet").innerHTML = t;
+  }
+
+  function render(src) {
+    res = solve(state.F, state.xF, state.x1, state.S);
+    $("outXF").textContent = f3(state.xF); $("outX1").textContent = f3(state.x1);
+    if (+$("inXF").value !== state.xF) $("inXF").value = state.xF;
+    if (+$("inX1").value !== state.x1) $("inX1").value = state.x1;
+    if (src !== "slider") $("inS").value = Math.min(2, Math.max(0.1, state.S / state.F));
+    if (src !== "num") $("inSnum").value = state.S;
+    const n = total();
+    [...$("chips").querySelectorAll("button")].forEach(b => { const k = +b.dataset.step; b.classList.toggle("on", k === state.step); b.classList.toggle("done", k < state.step); b.setAttribute("aria-current", k === state.step ? "step" : "false"); });
+    $("back").disabled = state.step <= 1;
+    $("next").disabled = state.step === 5 && Math.min(state.shown, n) >= n;
+    $("next").textContent = state.step === 5 ? "Next stage" : "Next";
+    draw(); explain(); sheet();
+  }
+
+  const plot = $("plot");
+  if (typeof ResizeObserver !== "undefined") { let w0 = 0; new ResizeObserver(() => { const w = Math.round(plot.clientWidth); if (w !== w0) { w0 = w; if (res) draw(); } }).observe(plot); }
+  window.addEventListener("resize", () => res && draw());
+  render();
+})();
+</script>
+</body>
+</html>

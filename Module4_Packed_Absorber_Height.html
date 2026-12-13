@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packed absorber height: HTU and NTU</title>
+<style>
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --navy:#1c3f6e; --chip:#e8edf3;
+  --ok:#18803a; --bad:#c4302b; --gold:#a87c00;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --navy:#9cc2f3; --chip:#202b38; --ok:#5ccf80; --bad:#ff8176; --gold:#e6b93e; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;padding:18px 16px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:2px 0 4px;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:95ch}
+.app{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,0.8fr);gap:16px;align-items:start}
+@media (max-width:950px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.btn{font:inherit;font-size:13px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:8px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.grp{border-top:1px solid var(--rule);margin-top:6px;padding-top:6px}
+.grp h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:2px 0 6px;font-weight:600}
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+dl.nums dd.good{color:var(--ok);font-weight:600}dl.nums dd.big{font-size:16px;font-weight:600;color:var(--navy)}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+.warn{color:var(--bad);font-size:13px;margin:4px 0}.hide{display:none!important}
+.note{font-size:13.5px}.note p{margin:0 0 6px}.note b{color:var(--navy)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow">CHE 316 · Module 4 and 6 · Packed absorbers</div>
+    <h1>Packed absorber height: Z = HTU × NTU</h1>
+    <p>The stage count from Module 4 becomes a packing height. Z = H<sub>OG</sub> N<sub>OG</sub>, where N<sub>OG</sub> = ∫ dy/(y − y*) measures how hard the separation is and H<sub>OG</sub> = H<sub>G</sub> + (mV/L)H<sub>L</sub> measures how well the packing transfers mass. Move a point down the column and read the interface construction from the two-film model.</p>
+  </div>
+  <div class="app">
+    <div class="panel">
+      <div class="two">
+        <div class="card"><h2>x–y: operating line, equilibrium, interface</h2><canvas id="c1" width="520" height="440"></canvas></div>
+        <div class="card"><h2>Gas composition along the packing</h2><canvas id="c2" width="520" height="440"></canvas></div>
+      </div>
+      <div class="two">
+        <div class="card"><h2>Integrand 1/(y − y*): the area is N<sub>OG</sub></h2><canvas id="c3" width="520" height="340"></canvas></div>
+        <div class="card"><h2>Height against the liquid rate</h2><canvas id="c4" width="520" height="340"></canvas></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="card">
+        <div class="row">
+          <button class="btn" data-p="base">Dilute absorber</button>
+          <button class="btn" data-p="gas">Gas-film controlled</button>
+          <button class="btn" data-p="liq">Liquid-film controlled</button>
+        </div>
+        <div class="sl"><label for="yin">Gas inlet y<sub>in</sub> (mole fraction)</label><output id="oyin"></output><input id="yin" type="range" min="0.002" max="0.1" step="0.001" value="0.02"></div>
+        <div class="sl"><label for="rem">Removal (%)</label><output id="orem"></output><input id="rem" type="range" min="50" max="99.9" step="0.1" value="95"></div>
+        <div class="sl"><label for="x0">Liquid inlet x₀</label><output id="ox0"></output><input id="x0" type="range" min="0" max="0.01" step="0.0001" value="0"></div>
+        <div class="sl"><label for="m">Equilibrium slope m (y = mx)</label><output id="om"></output><input id="m" type="range" min="0.05" max="5" step="0.01" value="0.8"></div>
+        <div class="sl"><label for="pp">Curvature exponent p (1 = Henry's law)</label><output id="opp"></output><input id="pp" type="range" min="0.6" max="1.6" step="0.05" value="1"></div>
+        <div class="sl"><label for="mult">L/V as a multiple of (L/V)<sub>min</sub></label><output id="omult"></output><input id="mult" type="range" min="1.03" max="5" step="0.01" value="1.5"></div>
+        <div class="grp"><h3>Packing</h3>
+          <div class="sl"><label for="HG">Gas-film height H<sub>G</sub> (m)</label><output id="oHG"></output><input id="HG" type="range" min="0.05" max="1.5" step="0.01" value="0.45"></div>
+          <div class="sl"><label for="HL">Liquid-film height H<sub>L</sub> (m)</label><output id="oHL"></output><input id="HL" type="range" min="0.05" max="1.5" step="0.01" value="0.30"></div>
+          <div class="sl"><label for="Dc">Column diameter (m)</label><output id="oDc"></output><input id="Dc" type="range" min="0.2" max="3" step="0.05" value="0.6"></div>
+          <div class="sl"><label for="HETP">HETP of the packing (m), for the stage method</label><output id="oHETP"></output><input id="HETP" type="range" min="0.1" max="2" step="0.01" value="0.60">
+            <span class="sub">The stage method takes Z = N × HETP. The result is compared with the HTU–NTU height.</span></div>
+        </div>
+        <div class="grp"><h3>Look inside the column</h3>
+          <div class="sl"><label for="pos">Position, 0 = top, 1 = bottom</label><output id="opos"></output><input id="pos" type="range" min="0" max="1" step="0.01" value="0.6"></div>
+        </div>
+        <div class="warn hide" id="warn"></div>
+      </div>
+      <div class="card"><h2>Results</h2><dl class="nums" id="nums"></dl></div>
+      <div class="card note">
+        <h2>The equations</h2>
+        <p><b>Height:</b> Z = H<sub>OG</sub> × N<sub>OG</sub>, with H<sub>OG</sub> = V/(K<sub>y</sub>a A<sub>c</sub>) and N<sub>OG</sub> = ∫<sub>y<sub>out</sub></sub><sup>y<sub>in</sub></sup> dy/(y − y*). Here y* is in equilibrium with the liquid at the same height, found from the operating line.</p>
+        <p><b>Film model:</b> 1/(K<sub>y</sub>a) = 1/(k<sub>y</sub>a) + m/(k<sub>x</sub>a), which gives H<sub>OG</sub> = H<sub>G</sub> + (mV/L)H<sub>L</sub> with H<sub>G</sub> = V/(k<sub>y</sub>aA<sub>c</sub>) and H<sub>L</sub> = L/(k<sub>x</sub>aA<sub>c</sub>). With a curved equilibrium line m is the local slope and H<sub>OG</sub> varies with height; the app integrates Z = ∫ H<sub>OG</sub> dy/(y − y*).</p>
+        <p><b>Interface:</b> at any height the gas moves from y to y<sub>i</sub> through the gas film and the liquid from x<sub>i</sub> to x through the liquid film. The point (x<sub>i</sub>, y<sub>i</sub>) lies on the equilibrium curve on a line of slope −k<sub>x</sub>a/k<sub>y</sub>a = −(L/V)(H<sub>G</sub>/H<sub>L</sub>) from the operating point.</p>
+        <p><b>Which film controls:</b> a very soluble gas (small m) is gas-film controlled, because H<sub>OG</sub> → H<sub>G</sub>. A sparingly soluble gas (large m) is liquid-film controlled.</p>
+        <p><b>Link to stages:</b> HETP = Z/N, with N the equilibrium-stage count from the Module 4 stepping. For a straight equilibrium line, N<sub>OG</sub> = ln[(1 − 1/A)(y<sub>in</sub> − mx₀)/(y<sub>out</sub> − mx₀) + 1/A]/(1 − 1/A), with A = L/(mV). The app checks the numerical integral against it.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var c1=$("c1"),g1=c1.getContext("2d"),c2=$("c2"),g2=c2.getContext("2d"),c3=$("c3"),g3=c3.getContext("2d"),c4=$("c4"),g4=c4.getContext("2d");
+var S={yin:0.02,rem:95,x0:0,m:0.8,p:1,mult:1.5,HG:0.45,HL:0.30,Dc:0.6,HETP:0.6,pos:0.6}, REFX=0.025, A=null;
+
+function eq(x){ if(x<=0) return 0; return S.m*x*Math.pow(x/REFX,S.p-1); }
+function slope(x){ var h=Math.max(x*1e-4,1e-9); return (eq(x+h)-eq(Math.max(x-h,0)))/(x+h-Math.max(x-h,0)); }
+function xeq(y){ if(y<=0) return 0; var lo=0,hi=1,k,mid; if(eq(hi)<y) return hi; for(k=0;k<70;k++){ mid=(lo+hi)/2; if(eq(mid)<y) lo=mid; else hi=mid; } return (lo+hi)/2; }
+function absMin(y1){ var xs=xeq(S.yin),best=-1e9,bx=0,i,x,g; if(xs<=S.x0+1e-12) return null;
+  for(i=1;i<=500;i++){ x=S.x0+(xs-S.x0)*i/500; g=(eq(x)-y1)/(x-S.x0); if(g>best){best=g;bx=x;} } return {LV:best,x:bx,y:eq(bx)}; }
+function steps(y1,LV){ var y=y1,j=0,x,yn;
+  while(j<200){ x=xeq(y); j++; yn=y+LV*(x-S.x0); if(yn>=S.yin) return j-1+(S.yin-y)/(yn-y); if(yn<=y+1e-15) return Infinity; y=yn; }
+  return Infinity; }
+/* integrate Z, NOG for a given L/V; returns tables */
+function column(LV,y1){
+  var n=400,i,ys=[],gi=[],H=[],z=[0],xs=[],yst=[],nog=[0];
+  for(i=0;i<=n;i++){ var y=y1+(S.yin-y1)*i/n, x=S.x0+(y-y1)/LV, ye=eq(x), d=y-ye; ys.push(y); xs.push(x); yst.push(ye);
+    gi.push(d>1e-12?1/d:Infinity); H.push(S.HG+(slope(x)/LV)*S.HL); }
+  for(i=1;i<=n;i++){ var dy=ys[i]-ys[i-1]; z.push(z[i-1]+0.5*dy*(gi[i]*H[i]+gi[i-1]*H[i-1])); nog.push(nog[i-1]+0.5*dy*(gi[i]+gi[i-1])); }
+  return {ys:ys,xs:xs,yst:yst,g:gi,H:H,z:z,nog:nog,Z:z[n],NOG:nog[n]};
+}
+function analyse(){
+  REFX=S.m>0?Math.max(S.yin/S.m,1e-6):0.01;
+  var R={ok:false,warn:""}, y1=S.yin*(1-S.rem/100), mn=absMin(y1);
+  if(!mn){ R.warn="No driving force: the liquid inlet is in equilibrium with the inlet gas or beyond."; return R; }
+  var LV=S.mult*mn.LV, col=column(LV,y1);
+  if(!isFinite(col.Z)){ R.warn="The operating line touches the equilibrium curve: raise L/V."; return R; }
+  R.ok=true; R.y1=y1; R.min=mn; R.LV=LV; R.col=col; R.xN=S.x0+(S.yin-y1)/LV; R.N=steps(y1,LV);
+  R.HOGavg=col.Z/col.NOG;
+  R.Zhetp=isFinite(R.N)?R.N*S.HETP:NaN; R.hetpImp=isFinite(R.N)&&R.N>0?col.Z/R.N:NaN;
+  if(Math.abs(S.p-1)<1e-9){ var Af=LV/S.m, y1s=S.m*S.x0; R.Af=Af; R.NOGa=Math.abs(Af-1)<1e-6?(S.yin-y1)/(y1-y1s):Math.log((1-1/Af)*((S.yin-y1s)/(y1-y1s))+1/Af)/(1-1/Af); R.HOGa=S.HG+S.HL/Af; var lam=S.m/LV; R.hetpA=Math.abs(lam-1)<1e-6?R.HOGa:R.HOGa*Math.log(lam)/(lam-1); }
+  R.gasFrac=S.HG/R.HOGavg; // share of the overall height from the gas film
+  // position: find y at fraction pos of Z
+  var target=S.pos*col.Z, i=0; while(i<col.z.length-1&&col.z[i]<target) i++;
+  var y=col.ys[i], x=col.xs[i], s=(LV)*(S.HG/S.HL); // interface slope magnitude (kxa/kya)
+  var lo=x, hi=Math.max(x,xeq(y))+1, k, xi;
+  // solve eq(xi)=y-s(xi-x): f(xi)=eq(xi)-(y-s(xi-x)) increasing in xi
+  var fl=function(xv){return eq(xv)-(y-s*(xv-x));};
+  hi=Math.max(x*2,xeq(y)*2,1e-4); while(fl(hi)<0&&hi<1) hi*=2; lo=0; for(k=0;k<70;k++){ var mid=(lo+hi)/2; if(fl(mid)>0) hi=mid; else lo=mid; }
+  xi=(lo+hi)/2; R.pt={y:y,x:x,xi:xi,yi:eq(xi),ys:col.yst[i],z:col.z[i],i:i};
+  return R;
+}
+
+function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function poly(g,pts,col,w,dash){ g.strokeStyle=col; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0) g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,col,sq){ g.fillStyle=col; if(sq) g.fillRect(x-r,y-r,2*r,2*r); else { g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); } }
+function nice(r,n){ var raw=r/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p; return (f<1.5?1:f<3?2:f<7?5:10)*p; }
+function tf(v){ return Number(v.toPrecision(3)).toString(); }
+function frame(g,W,H,xmin,xmax,ymin,ymax,xl,yl,rightMargin){
+  var ml=64,mr=rightMargin||14,mt=12,mb=40,pw=W-ml-mr,ph=H-mt-mb,ink=css("--ink"),muted=css("--muted"),grid=css("--rule"),v;
+  var X=function(a){return ml+pw*(a-xmin)/(xmax-xmin);}, Y=function(a){return mt+ph*(1-(a-ymin)/(ymax-ymin));};
+  g.clearRect(0,0,W,H); g.font="11px system-ui,sans-serif"; g.lineWidth=1; g.strokeStyle=grid; g.fillStyle=muted;
+  var xs=nice(xmax-xmin,6),ys=nice(ymax-ymin,6);
+  for(v=Math.ceil(xmin/xs)*xs;v<=xmax*1.0001;v+=xs){ g.beginPath(); g.moveTo(X(v),mt); g.lineTo(X(v),mt+ph); g.stroke(); g.textAlign="center"; g.fillText(tf(v),X(v),mt+ph+14); }
+  for(v=Math.ceil(ymin/ys)*ys;v<=ymax*1.0001;v+=ys){ g.beginPath(); g.moveTo(ml,Y(v)); g.lineTo(ml+pw,Y(v)); g.stroke(); g.textAlign="right"; g.fillText(tf(v),ml-5,Y(v)+4); }
+  g.strokeStyle=muted; g.strokeRect(ml,mt,pw,ph); g.fillStyle=ink; g.font="12px system-ui,sans-serif"; g.textAlign="center"; g.fillText(xl,ml+pw/2,H-6);
+  g.save(); g.translate(13,mt+ph/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y,ml:ml,mt:mt,pw:pw,ph:ph};
+}
+function drawXY(){
+  var R=A, g=g1; if(!R||!R.ok){ g.clearRect(0,0,520,440); return; }
+  var c=R.col, xm=Math.max(R.xN,R.pt.xi)*1.15, ym=S.yin*1.15;
+  var f=frame(g,520,440,0,xm,0,ym,"x, solute in the liquid","y, solute in the gas",16), i;
+  var pts=[]; for(i=0;i<=100;i++){ var x=xm*i/100; pts.push([f.X(x),f.Y(eq(x))]); } poly(g,pts,"#1f5fbf",2.6);
+  poly(g,[[f.X(S.x0),f.Y(R.y1)],[f.X(R.xN),f.Y(S.yin)]],"#c62828",2.8);
+  var P=R.pt; poly(g,[[f.X(P.x),f.Y(P.y)],[f.X(P.xi),f.Y(P.yi)]],"#7b3fb8",2.2); poly(g,[[f.X(P.x),f.Y(P.ys)],[f.X(P.x),f.Y(P.y)]],"#1a7f37",1.8,[4,3]);
+  dot(g,f.X(P.x),f.Y(P.y),6,"#c62828"); dot(g,f.X(P.xi),f.Y(P.yi),6,"#7b3fb8"); dot(g,f.X(P.x),f.Y(P.ys),5,"#1f5fbf");
+  g.font="600 11px system-ui,sans-serif"; g.textAlign="left"; g.fillStyle="#7b3fb8"; g.fillText("interface",f.X(P.xi)+8,f.Y(P.yi)-6); g.fillStyle="#c62828"; g.fillText("operating point",f.X(P.x)+8,f.Y(P.y)+14);
+  g.fillStyle="#1a7f37"; g.fillText("y − y*",f.X(P.x)+6,(f.Y(P.y)+f.Y(P.ys))/2);
+  dot(g,f.X(S.x0),f.Y(R.y1),5,"#c62828",true); dot(g,f.X(R.xN),f.Y(S.yin),5,"#c62828",true);
+  g.font="11px system-ui,sans-serif"; g.fillStyle=css("--muted"); g.fillText("top (x₀, y_out)",f.X(S.x0)+8,f.Y(R.y1)-8); g.fillText("bottom (x_N, y_in)",f.X(R.xN)-100,f.Y(S.yin)+16);
+  g.fillText("gas film: y to y_i. liquid film: x_i to x.",f.ml+10,f.mt+16);
+}
+function drawProfile(){
+  var R=A,g=g2; if(!R||!R.ok){ g.clearRect(0,0,520,440); return; }
+  var c=R.col, Z=c.Z, f=frame(g,520,440,0,Z,0,S.yin*1.1,"depth below the top of the packing, m","y, solute in the gas",16), i, a=[],b=[];
+  for(i=0;i<c.z.length;i+=2){ a.push([f.X(c.z[i]),f.Y(c.ys[i])]); b.push([f.X(c.z[i]),f.Y(c.yst[i])]); }
+  poly(g,a,"#c62828",2.8); poly(g,b,"#1f5fbf",2.4,[6,4]);
+  var P=R.pt; poly(g,[[f.X(P.z),f.Y(0)],[f.X(P.z),f.Y(S.yin*1.1)]],"rgba(120,130,145,0.6)",1.2,[3,3]);
+  dot(g,f.X(P.z),f.Y(P.y),6,"#c62828"); dot(g,f.X(P.z),f.Y(P.yi),5,"#7b3fb8"); dot(g,f.X(P.z),f.Y(P.ys),5,"#1f5fbf");
+  g.font="600 11px system-ui,sans-serif"; g.textAlign="left"; g.fillStyle="#c62828"; g.fillText("— y, bulk gas",f.ml+10,f.mt+16); g.fillStyle="#1f5fbf"; g.fillText("- - y*, in equilibrium with the liquid",f.ml+10,f.mt+32); g.fillStyle="#7b3fb8"; g.fillText("● y_i, at the interface",f.ml+10,f.mt+48);
+  g.fillStyle=css("--muted"); g.font="11px system-ui,sans-serif"; g.fillText("Z = "+Z.toFixed(2)+" m total",f.ml+f.pw-110,f.mt+f.ph-8);
+}
+function drawInt(){
+  var R=A,g=g3; if(!R||!R.ok){ g.clearRect(0,0,520,340); return; }
+  var c=R.col, gm=0,i; for(i=0;i<c.g.length;i++) if(isFinite(c.g[i])) gm=Math.max(gm,c.g[i]); gm=Math.min(gm*1.1,gm*1.1);
+  var f=frame(g,520,340,c.ys[0],S.yin,0,gm,"y, solute in the gas","1/(y − y*)",16), pts=[];
+  g.fillStyle="rgba(26,127,55,0.18)"; g.beginPath(); g.moveTo(f.X(c.ys[0]),f.Y(0));
+  for(i=0;i<c.ys.length;i++){ g.lineTo(f.X(c.ys[i]),f.Y(Math.min(c.g[i],gm))); pts.push([f.X(c.ys[i]),f.Y(Math.min(c.g[i],gm))]); }
+  g.lineTo(f.X(c.ys[c.ys.length-1]),f.Y(0)); g.closePath(); g.fill(); poly(g,pts,"#1a7f37",2.6);
+  g.fillStyle=css("--ink"); g.font="600 12px system-ui,sans-serif"; g.textAlign="center"; g.fillText("N_OG = "+c.NOG.toFixed(2),f.ml+f.pw/2,f.mt+f.ph/2);
+  dot(g,f.X(R.pt.y),f.Y(Math.min(c.g[R.pt.i],gm)),6,"#c62828");
+}
+function drawZ(){
+  var R=A,g=g4; if(!R||!R.ok){ g.clearRect(0,0,520,340); return; }
+  var y1=R.y1,mn=R.min.LV,i,pts=[],zm=0,data=[];
+  for(i=0;i<=40;i++){ var mu=1.04+(5-1.04)*i/40, col=column(mu*mn,y1); if(isFinite(col.Z)){ data.push([mu,col.Z]); zm=Math.max(zm,col.Z); } }
+  zm=Math.min(zm,Math.max(R.col.Z*5,5)); var f=frame(g,520,340,1,5,0,zm*1.05,"L/V as a multiple of (L/V)min","packing height Z, m",16);
+  poly(g,data.map(function(p){return [f.X(p[0]),f.Y(Math.min(p[1],zm*1.05))];}),"#1f5fbf",2.6);
+  var hd=[]; for(i=0;i<=40;i++){ var mu2=1.04+(5-1.04)*i/40, nn=steps(y1,mu2*mn); if(isFinite(nn)) hd.push([mu2,nn*S.HETP]); }
+  poly(g,hd.map(function(p){return [f.X(p[0]),f.Y(Math.min(p[1],zm*1.05))];}),"#1a7f37",2.4,[6,4]);
+  dot(g,f.X(S.mult),f.Y(Math.min(R.col.Z,zm*1.05)),7,"#c62828");
+  g.font="600 11px system-ui,sans-serif"; g.textAlign="left"; g.fillStyle="#1f5fbf"; g.fillText("— HTU–NTU: Z = H_OG × N_OG",f.ml+10,f.mt+16); g.fillStyle="#1a7f37"; g.fillText("- - stage method: Z = N × HETP ("+S.HETP.toFixed(2)+" m)",f.ml+10,f.mt+32);
+  g.fillStyle=css("--muted"); g.font="11px system-ui,sans-serif"; g.fillText("both grow without limit as L/V approaches the minimum",f.ml+10,f.mt+48);
+}
+function readouts(){
+  var R=A,w=$("warn"); w.textContent=R&&R.warn?R.warn:""; w.classList.toggle("hide",!(R&&R.warn));
+  if(!R||!R.ok){ $("nums").innerHTML=""; return; }
+  var c=R.col, P=R.pt, Ac=Math.PI/4*S.Dc*S.Dc, h='';
+  h+='<div class="hd">Flows and removal</div><dt>(L/V)<sub>min</sub></dt><dd>'+R.min.LV.toFixed(4)+'</dd><dt>Operating L/V</dt><dd class="big">'+R.LV.toFixed(4)+'</dd>'
+   +'<dt>Exit gas y<sub>out</sub>, exit liquid x<sub>N</sub></dt><dd>'+R.y1.toExponential(2)+', '+R.xN.toExponential(2)+'</dd>';
+  h+='<div class="hd">Height</div><dt>N<sub>OG</sub> (numerical)</dt><dd class="big">'+c.NOG.toFixed(3)+'</dd><dt>Average H<sub>OG</sub></dt><dd>'+R.HOGavg.toFixed(3)+' m</dd><dt>Packing height Z = H<sub>OG</sub>N<sub>OG</sub></dt><dd class="big">'+c.Z.toFixed(2)+' m</dd>'
+   +'<dt>Packed volume (D = '+S.Dc.toFixed(2)+' m)</dt><dd>'+(Ac*c.Z).toFixed(2)+' m³</dd>';
+  if(R.NOGa!==undefined) h+='<dt>N<sub>OG</sub> analytical (A = '+R.Af.toFixed(3)+')</dt><dd class="good">'+R.NOGa.toFixed(3)+'</dd><dt>H<sub>OG</sub> = H<sub>G</sub> + H<sub>L</sub>/A</dt><dd class="good">'+R.HOGa.toFixed(3)+' m</dd>';
+  h+='<div class="hd">Stage method: Z = N × HETP</div><dt>Equilibrium stages N (stepping)</dt><dd>'+(isFinite(R.N)?R.N.toFixed(2):'–')+'</dd>'
+   +'<dt>HETP chosen</dt><dd>'+S.HETP.toFixed(2)+' m</dd>'
+   +'<dt>Z by the stage method</dt><dd class="big">'+(isFinite(R.Zhetp)?R.Zhetp.toFixed(2)+' m':'–')+'</dd>'
+   +'<dt>Z by HTU–NTU</dt><dd>'+c.Z.toFixed(2)+' m</dd>'
+   +'<dt>Difference (stage − HTU–NTU)</dt><dd>'+(isFinite(R.Zhetp)?((R.Zhetp-c.Z)>=0?'+':'')+(R.Zhetp-c.Z).toFixed(2)+' m ('+(100*(R.Zhetp-c.Z)/c.Z).toFixed(0)+' %)':'–')+'</dd>'
+   +'<dt>HETP implied by H<sub>OG</sub> (Z/N)</dt><dd class="big">'+(isFinite(R.hetpImp)?R.hetpImp.toFixed(2)+' m':'–')+'</dd>'
+   +(R.hetpA!==undefined?'<dt>H<sub>OG</sub> ln λ/(λ − 1), λ = mV/L</dt><dd class="good">'+R.hetpA.toFixed(2)+' m</dd>':'');
+  h+='<div class="hd">Which film controls?</div><dt>Gas film share of H<sub>OG</sub></dt><dd>'+(100*R.gasFrac).toFixed(0)+' %</dd><dt>Liquid film share of H<sub>OG</sub></dt><dd>'+(100*(1-R.gasFrac)).toFixed(0)+' %</dd>';
+  h+='<div class="hd">At position '+S.pos.toFixed(2)+' ('+P.z.toFixed(2)+' m down)</div><dt>y, y<sub>i</sub>, y*</dt><dd>'+P.y.toExponential(2)+', '+P.yi.toExponential(2)+', '+P.ys.toExponential(2)+'</dd>'
+   +'<dt>Gas-film share of the driving force (y − y<sub>i</sub>)/(y − y*)</dt><dd>'+(P.y-P.ys>0?(100*(P.y-P.yi)/(P.y-P.ys)).toFixed(0):'–')+' %</dd>';
+  $("nums").innerHTML=h;
+}
+function labels(){ $("oyin").textContent=S.yin.toFixed(3); $("orem").textContent=S.rem.toFixed(1)+" %"; $("ox0").textContent=tf(S.x0); $("om").textContent=S.m.toFixed(2); $("opp").textContent=S.p.toFixed(2); $("omult").textContent=S.mult.toFixed(2)+"×";
+  $("oHG").textContent=S.HG.toFixed(2)+" m"; $("oHL").textContent=S.HL.toFixed(2)+" m"; $("oDc").textContent=S.Dc.toFixed(2)+" m"; $("oHETP").textContent=S.HETP.toFixed(2)+" m"; $("opos").textContent=S.pos.toFixed(2); }
+function redraw(){ labels(); A=analyse(); drawXY(); drawProfile(); drawInt(); drawZ(); readouts(); }
+var MAP={yin:"yin",rem:"rem",x0:"x0",m:"m",pp:"p",mult:"mult",HG:"HG",HL:"HL",Dc:"Dc",HETP:"HETP",pos:"pos"};
+Object.keys(MAP).forEach(function(id){ $(id).addEventListener("input",function(){ S[MAP[id]]=+$(id).value; redraw(); }); });
+Array.prototype.forEach.call(document.querySelectorAll("[data-p]"),function(b){ b.addEventListener("click",function(){
+  var p=b.dataset.p, o={yin:0.02,rem:95,x0:0,m:0.8,p:1,mult:1.5,HG:0.45,HL:0.30,Dc:0.6,pos:0.6};
+  if(p==="gas"){ o.m=0.1; o.HG=0.45; o.HL=0.30; }
+  else if(p==="liq"){ o.m=3; o.HG=0.30; o.HL=0.60; }
+  for(var k in o){ S[k]=o[k]; var id=k==="p"?"pp":k; if($(id)) $(id).value=o[k]; } redraw(); }); });
+redraw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Non-ideal vapour-liquid equilibrium: animated</title>
+<style>
+:root{
+  --paper:#f2f4f7; --panel:#ffffff; --ink:#15202f; --muted:#596678; --rule:#d2d9e2; --navy:#1c3f6e; --chip:#e8edf3;
+  --ok:#18803a; --bad:#c4302b; --gold:#a87c00;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0f151c; --panel:#161e28; --ink:#e7ecf2; --muted:#9ba8b8; --rule:#2b3745; --navy:#9cc2f3; --chip:#202b38; --ok:#5ccf80; --bad:#ff8176; --gold:#e6b93e; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;padding:18px 16px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{border-bottom:2px solid var(--navy);padding-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(20px,2.4vw,28px);font-weight:600;margin:2px 0 4px;color:var(--navy)}
+.top p{margin:0;color:var(--muted);max-width:95ch}
+.app{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,0.8fr);gap:16px;align-items:start}
+@media (max-width:950px){.app{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.btn{font:inherit;font-size:13px;font-weight:500;border:1px solid var(--rule);background:var(--chip);color:var(--ink);border-radius:4px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--navy)}
+.btn.pri{background:var(--navy);color:var(--panel);border-color:var(--navy)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.seg{display:flex;border:1px solid var(--navy);border-radius:5px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1;font:inherit;font-size:13.5px;font-weight:500;border:0;background:transparent;color:var(--navy);padding:6px 8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel)}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-bottom:8px;align-items:baseline}
+.sl label{font-size:14px}.sl output{font-family:var(--mono);font-size:13.5px;font-weight:500;text-align:right}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--navy)}
+.sl .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+dl.nums{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0;font-size:14px}
+dl.nums dt{color:var(--muted)}dl.nums dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+dl.nums dd.good{color:var(--ok);font-weight:600}dl.nums dd.big{font-size:16px;font-weight:600;color:var(--navy)}
+dl.nums .hd{grid-column:1/-1;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding-top:6px}
+.status{font-size:15px;font-weight:600;padding:8px 10px;border-radius:5px;border:1px solid var(--rule);margin-bottom:8px}
+.s-l{border-color:#1f5fbf;color:#1f5fbf}.s-2{border-color:var(--gold);color:var(--gold)}.s-v{border-color:#c62828;color:#c62828}
+.note{font-size:13.5px}.note p{margin:0 0 6px}.note b{color:var(--navy)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+.key i{display:inline-block;border-radius:50%;vertical-align:middle;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow">CHE 316 · Module 1 · Non-ideal vapour-liquid equilibrium</div>
+    <h1>Non-ideal VLE, animated: activity coefficients and azeotropes</h1>
+    <p>K<sub>i</sub> = γ<sub>i</sub>P<sub>i</sub><sup>sat</sup>/P. Turn the non-ideality dial from 0 (Raoult's law, grey dashed curves) up to the literature value and watch the equilibrium curve bend, the dew and bubble curves touch, and an azeotrope appear. Past the azeotrope, boiling no longer separates the two components.</p>
+  </div>
+
+  <div class="app">
+    <div class="panel">
+      <div class="card">
+        <canvas id="cv" width="760" height="440"></canvas>
+        <div class="key">
+          <span><i id="k1" style="width:9px;height:9px"></i><span id="n1"></span></span>
+          <span><i id="k2" style="width:12px;height:12px"></i><span id="n2"></span></span>
+          <span>ringed particles just changed phase; arrows show evaporation (up) and condensation (down)</span>
+        </div>
+      </div>
+      <div class="two">
+        <div class="card"><h2>T–x–y at the chosen pressure</h2><canvas id="c1" width="480" height="360"></canvas></div>
+        <div class="card"><h2>x–y diagram</h2><canvas id="c2" width="480" height="360"></canvas></div>
+      </div>
+      <div class="card"><h2>Activity coefficients in the liquid</h2><canvas id="c3" width="900" height="250"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <div id="status" class="status s-2"></div>
+        <div class="seg" id="sysseg">
+          <button data-s="EW" aria-pressed="true">Ethanol / water</button>
+          <button data-s="BT" aria-pressed="false">Benzene / toluene</button>
+        </div>
+        <div class="sl"><label for="ni">Non-ideality (0 = ideal, 1 = literature)</label><output id="oni"></output>
+          <input id="ni" type="range" min="0" max="1.5" step="0.05" value="1">
+          <span class="sub" id="nisub"></span></div>
+        <div class="row">
+          <button class="btn" data-p="sub">Subcooled liquid</button>
+          <button class="btn" data-p="two">Two-phase</button>
+          <button class="btn" data-p="az">At the azeotrope</button>
+          <button class="btn" data-p="sup">Superheated vapour</button>
+        </div>
+        <div class="sl"><label for="T">Temperature T (°C)</label><output id="oT"></output>
+          <input id="T" type="range" min="20" max="150" step="0.1" value="80"></div>
+        <div class="sl"><label for="P">Pressure P (kPa)</label><output id="oP"></output>
+          <input id="P" type="range" min="20" max="300" step="1" value="101.3"></div>
+        <div class="sl"><label for="z" id="zl">Overall mole fraction, z</label><output id="oz"></output>
+          <input id="z" type="range" min="0.02" max="0.98" step="0.01" value="0.3"></div>
+        <div class="sl"><label for="spd">Animation speed</label><output id="ospd"></output>
+          <input id="spd" type="range" min="0.5" max="4" step="0.5" value="1.5"></div>
+        <div class="row" style="margin-top:4px">
+          <button class="btn pri" id="pause">Pause</button>
+          <button class="btn" id="reset">Restart</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Equilibrium at this T and P</h2>
+        <dl class="nums" id="nums"></dl>
+      </div>
+
+      <div class="card note">
+        <h2>What you are seeing</h2>
+        <p><b>Positive deviation</b> (γ &gt; 1, ethanol/water): unlike molecules prefer to leave the liquid, so the pressure is higher than Raoult's law predicts. The T-x diagram has a minimum-boiling azeotrope.</p>
+        <p><b>At the azeotrope</b> x = y: the vapour has the same composition as the liquid, the x-y curve crosses the diagonal, and α = 1. Ordinary distillation cannot go past it.</p>
+        <p><b>Models:</b> ethanol/water uses van Laar with A<sub>12</sub> = 1.68, A<sub>21</sub> = 0.92 (scaled by the dial). Benzene/toluene is ideal in practice; its dial uses a two-constant Margules model with A = 1.2 at the dial setting 1, to show what a hypothetical non-ideal mixture would do.</p>
+        <p>Equilibrium is the model; the motion and the relaxation time are illustrative.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var cv=$("cv"),ctx=cv.getContext("2d"),c1=$("c1"),g1=c1.getContext("2d"),c2=$("c2"),g2=c2.getContext("2d"),c3=$("c3"),g3=c3.getContext("2d");
+
+/* ---------------- thermodynamics ---------------- */
+var SYS={
+  EW:{n1:"ethanol",n2:"water",A1:[8.20417,1642.89,230.300],A2:[8.07131,1730.63,233.426],model:"vanlaar",par:[1.6798,0.9227],T:80,z:0.3,sub:"van Laar, A12 = 1.68, A21 = 0.92 at 1"},
+  BT:{n1:"benzene",n2:"toluene",A1:[6.90565,1211.033,220.790],A2:[6.95464,1344.8,219.482],model:"margules",par:1.2,T:95,z:0.5,sub:"Margules A = 1.2 at 1 (hypothetical; the real mixture is ideal)"}
+};
+var S={key:"EW",s:1,P:101.3};
+function ps(A,T){ return Math.pow(10,A[0]-A[1]/(T+A[2]))*0.133322; }
+function gamK(x,key,s){
+  var d=SYS[key], x1=x, x2=1-x;
+  if(s<=0) return [1,1];
+  if(d.model==="margules"){ var A=d.par*s; return [Math.exp(A*x2*x2),Math.exp(A*x1*x1)]; }
+  var a=d.par[0]*s, b=d.par[1]*s, den=a*x1+b*x2;
+  if(den<=0) return [1,1];
+  return [Math.exp(a*Math.pow(b*x2/den,2)),Math.exp(b*Math.pow(a*x1/den,2))];
+}
+function Pbub(x,T,key,s){ var d=SYS[key], g=gamK(x,key,s); return x*g[0]*ps(d.A1,T)+(1-x)*g[1]*ps(d.A2,T); }
+function yAt(x,T,key,s){ var d=SYS[key], g=gamK(x,key,s), p=Pbub(x,T,key,s); return p>0?x*g[0]*ps(d.A1,T)/p:x; }
+function bubT(x,P,key,s){ var lo=-20,hi=250,k,T; for(k=0;k<50;k++){ T=(lo+hi)/2; if(Pbub(x,T,key,s)>P) hi=T; else lo=T; } return (lo+hi)/2; }
+function curve(P,key,s){
+  var N=60,xs=[],T=[],y=[],i,x,t;
+  for(i=0;i<=N;i++){ x=i/N; t=bubT(x,P,key,s); xs.push(x); T.push(t); y.push(yAt(x,t,key,s)); }
+  return {x:xs,T:T,y:y};
+}
+function xOfY(yv,P,key,s){ var lo=0,hi=1,k,x; for(k=0;k<40;k++){ x=(lo+hi)/2; var t=bubT(x,P,key,s); if(yAt(x,t,key,s)<yv) lo=x; else hi=x; } return (lo+hi)/2; }
+function azeo(cur,P,key,s){
+  var i,d0,d1;
+  for(i=1;i<cur.x.length-1;i++){ d0=cur.y[i]-cur.x[i]; d1=cur.y[i+1]-cur.x[i+1];
+    if(d0*d1<0||(Math.abs(d0)<1e-9&&i>1)){ var lo=cur.x[i],hi=cur.x[i+1],k,x; for(k=0;k<40;k++){ x=(lo+hi)/2; var t=bubT(x,P,key,s); if((yAt(x,t,key,s)-x)*d0>0) lo=x; else hi=x; } x=(lo+hi)/2; return {x:x,T:bubT(x,P,key,s)}; } }
+  return null;
+}
+function flash(T,P,z,key,s){
+  var N=160,i,x0,x1,g0,g1_,roots=[],k;
+  var f=function(x){return Pbub(x,T,key,s)-P;};
+  g0=f(0.0005);
+  for(i=1;i<=N;i++){ x1=0.0005+(0.9990)*i/N; x0=0.0005+(0.9990)*(i-1)/N; g1_=f(x1);
+    if(g0*g1_<0){ var lo=x0,hi=x1,m; for(k=0;k<40;k++){ m=(lo+hi)/2; if(f(m)*g0>0) lo=m; else hi=m; } roots.push((lo+hi)/2); }
+    g0=g1_; }
+  for(i=0;i<roots.length;i++){ var xr=roots[i], yr=yAt(xr,T,key,s), lo2=Math.min(xr,yr), hi2=Math.max(xr,yr);
+    if(Math.abs(yr-xr)>1e-6&&z>lo2&&z<hi2) return {state:"two",V:(z-xr)/(yr-xr),x:xr,y:yr}; }
+  if(Pbub(z,T,key,s)<=P) return {state:"liquid",V:0,x:z,y:yAt(z,T,key,s)};
+  return {state:"vapour",V:1,x:xOfY(z,P,key,s),y:z};
+}
+
+/* ---------------- state ---------------- */
+var st={T:80,z:0.3,spd:1.5,paused:false};
+var cache={}, NB=0,NT=0, NTOT=120, FLOOR=400, X0=60, X1=430, m={}, parts=[], rateNow=0;
+function curCurve(s0){ var key=S.key+"|"+S.P+"|"+s0; if(!cache[key]){ if(Object.keys(cache).length>12) cache={}; cache[key]=curve(S.P,S.key,s0); } return cache[key]; }
+function eq(){ return flash(st.T,S.P,st.z,S.key,S.s); }
+
+function reset(){
+  var e=eq(); NB=Math.round(NTOT*st.z); NT=NTOT-NB;
+  m.l1=(1-e.V)*e.x; m.l2=(1-e.V)*(1-e.x);
+  parts=[]; var i;
+  for(i=0;i<Math.round(m.l1*NTOT);i++) parts.push(mk(1,0));
+  for(i=0;i<Math.round(m.l2*NTOT);i++) parts.push(mk(2,0));
+  for(i=0;i<NB-Math.round(m.l1*NTOT);i++) parts.push(mk(1,1));
+  for(i=0;i<NT-Math.round(m.l2*NTOT);i++) parts.push(mk(2,1));
+  rateNow=0;
+}
+function geom(){
+  var nL=m.l1+m.l2, nV=1-nL, surf=FLOOR-Math.min(nL,1)*150;
+  var hv=Math.max(18,Math.min(nV*(st.T+273.15)/298.15*101.3/S.P*130+16,surf-60));
+  return {surf:surf,piston:surf-hv,nL:nL,nV:nV};
+}
+function mk(type,s){
+  var g=geom(), y0=s===0?g.surf+5:g.piston+16, y1=s===0?FLOOR-5:g.surf-5; if(y1<y0) y1=y0+2;
+  var a=Math.random()*6.28, v=s===0?28:75*Math.sqrt((st.T+273)/373);
+  return {t:type,s:s,x:X0+6+Math.random()*(X1-X0-12),y:y0+Math.random()*(y1-y0),vx:Math.cos(a)*v,vy:Math.sin(a)*v,fl:0};
+}
+function counts(type,s){ var n=0,i; for(i=0;i<parts.length;i++) if(parts[i].t===type&&parts[i].s===s) n++; return n; }
+function pick(type,s){ var best=-1,bv=1e9,i,p,v; for(i=0;i<parts.length;i++){ p=parts[i]; if(p.t!==type||p.s!==s) continue; v=s===0?p.y:-p.y; if(v<bv){bv=v;best=i;} } return best; }
+function moveP(type,from,g){ var i=pick(type,from); if(i<0) return false; var p=parts[i]; p.s=1-from; p.y=from===0?g.surf-6:g.surf+6; p.fl=1; var sp=p.s===1?75*Math.sqrt((st.T+273)/373):28; p.vy=(from===0?-1:1)*sp*0.8; return true; }
+function rem(type,s){ var idx=[],i; for(i=0;i<parts.length;i++) if(parts[i].t===type&&parts[i].s===s) idx.push(i); if(idx.length) parts.splice(idx[Math.floor(Math.random()*idx.length)],1); }
+function sync(type,tL,tV){
+  var g=geom(), cL=counts(type,0), cV=counts(type,1);
+  while(cL>tL&&cV<tV){ if(!moveP(type,0,g)) break; cL--; cV++; }
+  while(cV>tV&&cL<tL){ if(!moveP(type,1,g)) break; cV--; cL++; }
+  while(cL>tL){ rem(type,0); cL--; } while(cL<tL){ parts.push(mk(type,0)); cL++; }
+  while(cV>tV){ rem(type,1); cV--; } while(cV<tV){ parts.push(mk(type,1)); cV++; }
+}
+function step(dt){
+  var e=eq(), a=Math.min(dt/1.6,1), t1=(1-e.V)*e.x, t2=(1-e.V)*(1-e.x), before=m.l1+m.l2;
+  m.l1+=(t1-m.l1)*a; m.l2+=(t2-m.l2)*a; rateNow=(m.l1+m.l2-before)/dt;
+  sync(1,Math.round(m.l1*NTOT),NB-Math.round(m.l1*NTOT)); sync(2,Math.round(m.l2*NTOT),NT-Math.round(m.l2*NTOT));
+  var g=geom(), i,p,top,bot,vs=75*Math.sqrt((st.T+273)/373);
+  for(i=0;i<parts.length;i++){
+    p=parts[i]; top=p.s===0?g.surf+3:g.piston+16; bot=p.s===0?FLOOR-3:g.surf-3; if(bot<top) bot=top+1;
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+    if(p.x<X0+3){p.x=X0+3;p.vx=Math.abs(p.vx);} if(p.x>X1-3){p.x=X1-3;p.vx=-Math.abs(p.vx);}
+    if(p.y<top){p.y=top;p.vy=Math.abs(p.vy);} if(p.y>bot){p.y=bot;p.vy=-Math.abs(p.vy);}
+    if(Math.random()<dt*(p.s===0?2.5:0.6)){ var an=Math.random()*6.28,v=p.s===0?28*Math.sqrt((st.T+273)/373):vs; p.vx=Math.cos(an)*v; p.vy=Math.sin(an)*v; }
+    if(p.fl>0) p.fl=Math.max(0,p.fl-dt*1.5);
+  }
+}
+
+/* ---------------- drawing ---------------- */
+function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+var COL1="#2a9d4a", COL2="#7b3fb8";
+function draw(e,az){
+  var ink=css("--ink"), muted=css("--muted"), W=cv.width, H=cv.height, g=geom();
+  ctx.clearRect(0,0,W,H);
+  var h=Math.max(0,Math.min((st.T-20)/130,1)), r=Math.round(60+190*h), b=Math.round(200-170*h);
+  ctx.fillStyle="rgb("+r+",90,"+b+")"; ctx.fillRect(X0-6,FLOOR+4,X1-X0+12,14);
+  ctx.fillStyle=muted; ctx.font="12px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillText("heater, T = "+st.T.toFixed(1)+" °C",(X0+X1)/2,FLOOR+34);
+  ctx.fillStyle="rgba(61,139,255,0.13)"; ctx.fillRect(X0,g.surf,X1-X0,FLOOR-g.surf);
+  ctx.fillStyle="rgba(180,180,180,0.06)"; ctx.fillRect(X0,g.piston+12,X1-X0,g.surf-g.piston-12);
+  ctx.strokeStyle=ink; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(X0,20); ctx.lineTo(X0,FLOOR); ctx.lineTo(X1,FLOOR); ctx.lineTo(X1,20); ctx.stroke();
+  ctx.fillStyle="#7a8794"; ctx.fillRect(X0+2,g.piston,X1-X0-4,12); ctx.fillRect((X0+X1)/2-4,6,8,Math.max(g.piston-6,0));
+  var L=Math.min(10+S.P*0.2,70), col="#1f5fbf"; ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=4;
+  [0.25,0.5,0.75].forEach(function(f){ var xx=X0+(X1-X0)*f, y0=Math.max(g.piston-L-2,0); if(g.piston<L+12) return;
+    ctx.beginPath(); ctx.moveTo(xx,y0); ctx.lineTo(xx,g.piston-8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(xx-6,g.piston-12); ctx.lineTo(xx,g.piston-3); ctx.lineTo(xx+6,g.piston-12); ctx.fill(); });
+  ctx.fillStyle=col; ctx.font="600 13px system-ui,sans-serif"; ctx.textAlign="left"; ctx.fillText("P = "+S.P.toFixed(0)+" kPa",X1+12,g.piston+10);
+  var i,p;
+  for(i=0;i<parts.length;i++){ p=parts[i];
+    ctx.fillStyle=p.t===1?COL1:COL2; ctx.beginPath(); ctx.arc(p.x,p.y,p.t===1?4:5.4,0,6.283); ctx.fill();
+    if(p.fl>0){ ctx.strokeStyle=ink; ctx.globalAlpha=p.fl; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(p.x,p.y,10*(1.5-p.fl),0,6.283); ctx.stroke(); ctx.globalAlpha=1; }
+  }
+  var up=3+Math.max(-rateNow,0)*40, dn=3+Math.max(rateNow,0)*40;
+  if(g.nL>0.004&&g.nV>0.004){
+    ctx.lineWidth=Math.min(up,12); ctx.strokeStyle="#c62828"; ctx.fillStyle="#c62828";
+    ctx.beginPath(); ctx.moveTo(X1+60,g.surf+14); ctx.lineTo(X1+60,g.surf-14); ctx.stroke(); ctx.beginPath(); ctx.moveTo(X1+50,g.surf-12); ctx.lineTo(X1+60,g.surf-26); ctx.lineTo(X1+70,g.surf-12); ctx.fill();
+    ctx.lineWidth=Math.min(dn,12); ctx.strokeStyle="#1f5fbf"; ctx.fillStyle="#1f5fbf";
+    ctx.beginPath(); ctx.moveTo(X1+110,g.surf-14); ctx.lineTo(X1+110,g.surf+14); ctx.stroke(); ctx.beginPath(); ctx.moveTo(X1+100,g.surf+12); ctx.lineTo(X1+110,g.surf+26); ctx.lineTo(X1+120,g.surf+12); ctx.fill();
+    ctx.font="600 11px system-ui,sans-serif"; ctx.textAlign="center"; ctx.fillStyle="#c62828"; ctx.fillText("evaporation",X1+60,g.surf-32); ctx.fillStyle="#1f5fbf"; ctx.fillText("condensation",X1+110,g.surf+40);
+  }
+  ctx.fillStyle=ink; ctx.font="600 13px system-ui,sans-serif"; ctx.textAlign="left";
+  if(g.nV>0.03) ctx.fillText("vapour",X0+8,g.piston+34); if(g.nL>0.03) ctx.fillText("liquid",X0+8,g.surf+20);
+  ctx.font="12px system-ui,sans-serif"; ctx.fillStyle=muted; var lx=X1+14, ly=60, n1=SYS[S.key].n1;
+  ctx.fillText("V/F = "+e.V.toFixed(3),lx,ly); ctx.fillText("x("+n1+") = "+e.x.toFixed(3),lx,ly+18); ctx.fillText("y("+n1+") = "+e.y.toFixed(3),lx,ly+36);
+  if(az){ ctx.fillStyle="#a87c00"; ctx.fillText("azeotrope: x = y = "+az.x.toFixed(3),lx,ly+54); }
+}
+function frame(g,W,Hh,xmin,xmax,ymin,ymax,xl,yl,tx,ty,fx,fy){
+  var ml=52,mr=12,mt=10,mb=38,pw=W-ml-mr,ph=Hh-mt-mb, ink=css("--ink"), muted=css("--muted"), grid=css("--rule");
+  var X=function(v){return ml+pw*(v-xmin)/(xmax-xmin);}, Y=function(v){return mt+ph*(1-(v-ymin)/(ymax-ymin));};
+  g.clearRect(0,0,W,Hh); g.font="11px system-ui,sans-serif"; g.lineWidth=1; g.strokeStyle=grid; g.fillStyle=muted;
+  tx.forEach(function(v){ g.beginPath(); g.moveTo(X(v),mt); g.lineTo(X(v),mt+ph); g.stroke(); g.textAlign="center"; g.fillText(fx(v),X(v),mt+ph+14); });
+  ty.forEach(function(v){ g.beginPath(); g.moveTo(ml,Y(v)); g.lineTo(ml+pw,Y(v)); g.stroke(); g.textAlign="right"; g.fillText(fy(v),ml-5,Y(v)+4); });
+  g.strokeStyle=muted; g.strokeRect(ml,mt,pw,ph);
+  g.fillStyle=ink; g.font="12px system-ui,sans-serif"; g.textAlign="center"; g.fillText(xl,ml+pw/2,Hh-5);
+  g.save(); g.translate(12,mt+ph/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y,ml:ml,mt:mt,pw:pw,ph:ph};
+}
+function poly(g,pts,col,w,dash){ g.strokeStyle=col; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0) g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,col,sq){ g.fillStyle=col; if(sq) g.fillRect(x-r,y-r,2*r,2*r); else { g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); } }
+
+function drawTxy(e,az){
+  var cur=curCurve(S.s), idl=S.s>0?curCurve(0):null, i, N=cur.x.length-1, ink=css("--ink");
+  var Tl=1e9,Th=-1e9; cur.T.forEach(function(t){Tl=Math.min(Tl,t);Th=Math.max(Th,t);}); if(idl) idl.T.forEach(function(t){Tl=Math.min(Tl,t);Th=Math.max(Th,t);});
+  var lo=Math.floor((Math.min(Tl,st.T)-6)/10)*10, hi=Math.ceil((Math.max(Th,st.T)+6)/10)*10, tk=[]; for(i=lo;i<=hi;i+=10) tk.push(i);
+  var f=frame(g1,480,360,0,1,lo,hi,"mole fraction "+SYS[S.key].n1+", x or y","T, °C",[0,0.2,0.4,0.6,0.8,1],tk,function(v){return v.toFixed(1);},function(v){return v;});
+  var X=f.X,Y=f.Y;
+  if(idl){ poly(g1,idl.x.map(function(x,k){return [X(x),Y(idl.T[k])];}),"rgba(120,130,145,0.6)",1.4,[5,4]); poly(g1,idl.x.map(function(x,k){return [X(idl.y[k]),Y(idl.T[k])];}),"rgba(120,130,145,0.6)",1.4,[5,4]); }
+  g1.fillStyle="rgba(168,124,0,0.10)"; g1.beginPath(); for(i=0;i<=N;i++){ var px=X(cur.x[i]),py=Y(cur.T[i]); if(i===0) g1.moveTo(px,py); else g1.lineTo(px,py); }
+  for(i=N;i>=0;i--) g1.lineTo(X(cur.y[i]),Y(cur.T[i])); g1.closePath(); g1.fill();
+  poly(g1,cur.x.map(function(x,k){return [X(x),Y(cur.T[k])];}),"#1f5fbf",2.6);
+  poly(g1,cur.x.map(function(x,k){return [X(cur.y[k]),Y(cur.T[k])];}),"#c62828",2.6);
+  poly(g1,[[X(st.z),Y(lo)],[X(st.z),Y(hi)]],"rgba(120,130,145,0.7)",1.2,[4,4]);
+  poly(g1,[[X(0),Y(st.T)],[X(1),Y(st.T)]],"rgba(120,130,145,0.35)",1);
+  if(e.state==="two"){ poly(g1,[[X(e.x),Y(st.T)],[X(e.y),Y(st.T)]],ink,2.4); dot(g1,X(e.x),Y(st.T),5.5,"#1f5fbf"); dot(g1,X(e.y),Y(st.T),5.5,"#c62828"); }
+  dot(g1,X(st.z),Y(st.T),5,ink,true);
+  if(az){ dot(g1,X(az.x),Y(az.T),6,"#a87c00"); g1.fillStyle="#a87c00"; g1.font="600 11px system-ui,sans-serif"; g1.textAlign="center"; g1.fillText("azeotrope "+az.T.toFixed(1)+" °C",X(az.x),Y(az.T)+(S.s>0&&cur.T[Math.round(az.x*N)]<cur.T[0]?-10:16)); }
+  g1.font="600 11px system-ui,sans-serif"; g1.textAlign="left"; g1.fillStyle="#1f5fbf"; g1.fillText("bubble (liquid)",f.ml+8,f.mt+f.ph-8); g1.fillStyle="#c62828"; g1.fillText("dew (vapour)",f.ml+8,f.mt+16);
+  if(idl){ g1.fillStyle=css("--muted"); g1.fillText("grey dashed: ideal",f.ml+f.pw-100,f.mt+f.ph-8); }
+}
+function drawXY(e,az){
+  var cur=curCurve(S.s), idl=S.s>0?curCurve(0):null, ink=css("--ink");
+  var f=frame(g2,480,360,0,1,0,1,"x, "+SYS[S.key].n1+" in liquid","y, "+SYS[S.key].n1+" in vapour",[0,0.2,0.4,0.6,0.8,1],[0,0.2,0.4,0.6,0.8,1],function(v){return v.toFixed(1);},function(v){return v.toFixed(1);});
+  var X=f.X,Y=f.Y;
+  poly(g2,[[X(0),Y(0)],[X(1),Y(1)]],css("--muted"),1.2,[4,4]);
+  if(idl) poly(g2,idl.x.map(function(x,k){return [X(x),Y(idl.y[k])];}),"rgba(120,130,145,0.6)",1.4,[5,4]);
+  poly(g2,cur.x.map(function(x,k){return [X(x),Y(cur.y[k])];}),"#1f5fbf",2.6);
+  if(e.state==="two"&&e.V>0.001&&e.V<0.999){
+    var Lv=(1-e.V)/e.V, ys=function(xx){return -Lv*xx+st.z/e.V;};
+    var x0=Math.max(0,(st.z/e.V-1)/Lv), x1=Math.min(1,(st.z/e.V)/Lv);
+    poly(g2,[[X(x0),Y(ys(x0))],[X(x1),Y(ys(x1))]],"#a87c00",2.2); dot(g2,X(e.x),Y(e.y),6,"#c62828");
+    g2.fillStyle=css("--muted"); g2.font="11px system-ui,sans-serif"; g2.textAlign="left"; g2.fillText("slope −L/V = "+(-Lv).toFixed(2),f.ml+10,f.mt+16);
+  }
+  dot(g2,X(st.z),Y(st.z),5,ink,true);
+  if(az){ dot(g2,X(az.x),Y(az.x),6,"#a87c00"); g2.fillStyle="#a87c00"; g2.font="600 11px system-ui,sans-serif"; g2.textAlign="right"; g2.fillText("azeotrope",X(az.x)-8,Y(az.x)+16); }
+}
+function drawGam(){
+  var W=900,Hh=250, f=frame(g3,W,Hh,0,1,0,1,"x, "+SYS[S.key].n1+" in the liquid","γ",[0,0.2,0.4,0.6,0.8,1],[],function(v){return v.toFixed(1);},function(v){return v;});
+  var N=60,i,a=[],b=[],mx=1,mn=1,x,g;
+  for(i=0;i<=N;i++){ x=i/N; g=gamK(x,S.key,S.s); a.push(g[0]); b.push(g[1]); mx=Math.max(mx,g[0],g[1]); }
+  mx=Math.ceil(mx*2)/2+0.2; var ml=f.ml,mt=f.mt,pw=f.pw,ph=f.ph, Y=function(v){return mt+ph*(1-(v-0.5)/(mx-0.5));}, X=f.X;
+  g3.clearRect(0,0,W,Hh);
+  // redraw frame with proper y range
+  var f2=frame(g3,W,Hh,0,1,0.5,mx,"x, "+SYS[S.key].n1+" in the liquid","γ",[0,0.2,0.4,0.6,0.8,1],(function(){var t=[],v=0.5;for(;v<=mx+1e-9;v+=0.5)t.push(v);return t;})(),function(v){return v.toFixed(1);},function(v){return v.toFixed(1);});
+  poly(g3,[[f2.X(0),f2.Y(1)],[f2.X(1),f2.Y(1)]],css("--muted"),1.2,[4,4]);
+  poly(g3,a.map(function(v,k){return [f2.X(k/N),f2.Y(v)];}),COL1,2.6);
+  poly(g3,b.map(function(v,k){return [f2.X(k/N),f2.Y(v)];}),COL2,2.6);
+  g3.font="600 12px system-ui,sans-serif"; g3.textAlign="left"; g3.fillStyle=COL1; g3.fillText("γ "+SYS[S.key].n1,f2.ml+10,f2.mt+16); g3.fillStyle=COL2; g3.fillText("γ "+SYS[S.key].n2,f2.ml+10,f2.mt+32);
+  g3.fillStyle=css("--muted"); g3.fillText("dashed: γ = 1 (ideal)",f2.ml+10,f2.mt+48);
+}
+function fmt(x){return x.toFixed(3);}
+function readouts(e,az){
+  var d=SYS[S.key], s=$("status"), cur=curCurve(S.s);
+  if(e.state==="liquid"){ s.className="status s-l"; s.textContent="Subcooled liquid: T is below the bubble point"; }
+  else if(e.state==="vapour"){ s.className="status s-v"; s.textContent="Superheated vapour: T is above the dew point"; }
+  else { s.className="status s-2"; s.textContent="Two phases: liquid and vapour in equilibrium"; }
+  var tb=bubT(st.z,S.P,S.key,S.s), xd=xOfY(st.z,S.P,S.key,S.s), td=bubT(xd,S.P,S.key,S.s);
+  var xl=e.state==="vapour"?xd:e.x, g=gamK(xl,S.key,S.s), a12=(g[0]*ps(d.A1,st.T))/(g[1]*ps(d.A2,st.T));
+  var bal=(1-e.V)*e.x+e.V*e.y-st.z; if(e.state==="liquid") bal=0; if(e.state==="vapour") bal=0;
+  $("nums").innerHTML='<div class="hd">Phase boundaries at this P and z</div>'
+   +'<dt>Bubble point</dt><dd>'+tb.toFixed(1)+' °C</dd><dt>Dew point</dt><dd>'+td.toFixed(1)+' °C</dd>'
+   +'<div class="hd">Liquid-phase non-ideality</div>'
+   +'<dt>γ ('+d.n1+')</dt><dd>'+fmt(g[0])+'</dd><dt>γ ('+d.n2+')</dt><dd>'+fmt(g[1])+'</dd>'
+   +'<dt>Relative volatility α<sub>12</sub></dt><dd>'+a12.toFixed(2)+'</dd>'
+   +'<dt>Azeotrope at this P</dt><dd>'+(az?('x = '+az.x.toFixed(3)+', '+az.T.toFixed(1)+' °C'):'none')+'</dd>'
+   +'<div class="hd">Flash result</div>'
+   +'<dt>Vapour fraction V/F</dt><dd class="big">'+e.V.toFixed(3)+'</dd>'
+   +'<dt>x ('+d.n1+', liquid)</dt><dd>'+fmt(e.x)+'</dd><dt>y ('+d.n1+', vapour)</dt><dd>'+fmt(e.y)+'</dd>'
+   +'<dt>Component balance</dt><dd class="good">'+(Math.abs(bal)<1e-9?'✓ closes':'off '+bal.toExponential(1))+'</dd>';
+}
+function labels(){
+  var d=SYS[S.key];
+  $("oT").textContent=st.T.toFixed(1)+" °C"; $("oP").textContent=S.P.toFixed(0)+" kPa"; $("oz").textContent=st.z.toFixed(2); $("ospd").textContent=st.spd+"×"; $("oni").textContent=S.s.toFixed(2);
+  $("zl").textContent="Overall mole fraction of "+d.n1+", z"; $("nisub").textContent=d.sub;
+  $("n1").textContent=d.n1; $("n2").textContent=d.n2; $("k1").style.background=COL1; $("k2").style.background=COL2;
+  Array.prototype.forEach.call($("sysseg").querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",b.dataset.s===S.key);});
+}
+
+var last=performance.now();
+function loop(now){
+  var dt=Math.min((now-last)/1000,0.05); last=now;
+  if(!st.paused) step(dt*st.spd);
+  var e=eq(), az=azeo(curCurve(S.s),S.P,S.key,S.s);
+  draw(e,az); drawTxy(e,az); drawXY(e,az); drawGam(); readouts(e,az);
+  requestAnimationFrame(loop);
+}
+["T","z","spd"].forEach(function(id){ $(id).addEventListener("input",function(){ st[id]=+$(id).value; labels(); if(id==="z") reset(); }); });
+$("P").addEventListener("input",function(){ S.P=+$("P").value; labels(); });
+$("ni").addEventListener("input",function(){ S.s=+$("ni").value; labels(); });
+$("pause").addEventListener("click",function(){ st.paused=!st.paused; $("pause").textContent=st.paused?"Resume":"Pause"; });
+$("reset").addEventListener("click",reset);
+Array.prototype.forEach.call($("sysseg").querySelectorAll("button"),function(b){ b.addEventListener("click",function(){
+  S.key=b.dataset.s; var d=SYS[S.key]; st.T=d.T; st.z=d.z; $("T").value=st.T; $("z").value=st.z; labels(); reset(); }); });
+Array.prototype.forEach.call(document.querySelectorAll("[data-p]"),function(b){ b.addEventListener("click",function(){
+  var p=b.dataset.p, tb=bubT(st.z,S.P,S.key,S.s), td=bubT(xOfY(st.z,S.P,S.key,S.s),S.P,S.key,S.s), T;
+  if(p==="az"){ var az=azeo(curCurve(S.s),S.P,S.key,S.s); if(!az){ alert("No azeotrope at this pressure and non-ideality. Raise the non-ideality dial."); return; } st.z=Math.round(az.x*100)/100; $("z").value=st.z; T=az.T; labels(); reset(); }
+  else if(p==="sub") T=tb-15; else if(p==="two") T=(tb+td)/2; else T=td+20;
+  T=Math.max(20,Math.min(150,Math.round(T*10)/10)); st.T=T; $("T").value=T; labels();
+});});
+labels(); reset(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
